@@ -80,10 +80,16 @@ class AuthController extends Controller
         return response()->json(['message' => 'Berhasil keluar.']);
     }
 
-    public function officers()
+    public function officers(Request $request)
     {
-        $officers = User::where('role', 'petugas')
-            ->where('is_active', true)
+        $query = User::where('role', 'petugas')
+            ->where('is_active', true);
+
+        if ($request->user()?->role === 'admin' && $request->user()->area_id) {
+            $query->where('area_id', $request->user()->area_id);
+        }
+
+        $officers = $query
             ->orderBy('name')
             ->get()
             ->map(fn ($u) => SipahalFormatter::user($u))

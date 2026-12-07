@@ -20,9 +20,10 @@ class AppStore extends ChangeNotifier {
   // Ganti URL ini sesuai lingkungan pengujian:
   // - Android Emulator: http://10.0.2.2:8000/api
   // - HP fisik (satu Wi-Fi/hotspot dengan PC): http://<IPv4_PC>:8000/api
-  static const _defaultApiBaseUrl = 'http://10.0.2.2:8000/api';
+  static const _defaultApiBaseUrl = 'http://10.166.29.83:8000/api';
 
   final List<AppUser> _users = <AppUser>[];
+  final List<Area> _areas = <Area>[];
   final List<Report> _reports = <Report>[];
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -45,8 +46,20 @@ class AppStore extends ChangeNotifier {
 
   List<AppUser> get users => List.unmodifiable(_users);
 
-  List<AppUser> get officers =>
-      _users.where((u) => u.role == Role.petugas && u.isActive).toList();
+  List<Area> get areas => List.unmodifiable(_areas);
+
+  List<AppUser> get officers {
+    final user = _currentUser;
+    return _users.where((u) {
+      if (u.role != Role.petugas || !u.isActive) return false;
+      if (user?.role == Role.admin &&
+          user?.areaId != null &&
+          user!.areaId!.isNotEmpty) {
+        return u.areaId == user.areaId;
+      }
+      return true;
+    }).toList();
+  }
 
   /// Laporan terbaru lebih dulu.
   List<Report> get reports {
@@ -63,10 +76,29 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  Area? areaById(String? id) {
+    if (id == null || id.trim().isEmpty) return null;
+    for (final area in _areas) {
+      if (area.id == id) return area;
+    }
+    return null;
+  }
+
+  String? areaLabel(String? id) {
+    if (id == null || id.trim().isEmpty) return null;
+    final area = areaById(id);
+    if (area != null) return area.displayLabel;
+    return id;
+  }
+
   Future<void> refresh() async {
     final api = _api;
     if (api != null && api.hasToken) {
       try {
+        final remoteAreas = await api.fetchAreas();
+        _areas
+          ..clear()
+          ..addAll(remoteAreas);
         final remoteReports = await api.fetchReports();
         _reports
           ..clear()
@@ -75,9 +107,7 @@ class AppStore extends ChangeNotifier {
 
         try {
           final remoteOfficers = await api.fetchUsers();
-          for (final officer in remoteOfficers) {
-            _upsertUser(officer);
-          }
+          _replaceOfficers(remoteOfficers);
         } catch (error) {
           debugPrint('Gagal memuat daftar petugas saat refresh: $error');
         }
@@ -107,6 +137,13 @@ class AppStore extends ChangeNotifier {
               (e) => AppUser.fromJson(e as Map<String, dynamic>),
             ),
           );
+        _areas
+          ..clear()
+          ..addAll(
+            ((data['areas'] as List?) ?? []).map(
+              (e) => Area.fromJson(e as Map<String, dynamic>),
+            ),
+          );
         _reports
           ..clear()
           ..addAll(
@@ -132,6 +169,10 @@ class AppStore extends ChangeNotifier {
           _currentUser = me;
           _upsertUser(me);
         }
+        final remoteAreas = await api.fetchAreas();
+        _areas
+          ..clear()
+          ..addAll(remoteAreas);
         final remoteReports = await api.fetchReports();
         _reports
           ..clear()
@@ -140,16 +181,16 @@ class AppStore extends ChangeNotifier {
 
         try {
           final remoteOfficers = await api.fetchUsers();
-          for (final officer in remoteOfficers) {
-            _upsertUser(officer);
-          }
+          _replaceOfficers(remoteOfficers);
         } catch (error) {
           debugPrint('Gagal memuat petugas saat init: $error');
         }
       }
       _api = api;
     } catch (error) {
-      debugPrint('REST API belum terjangkau saat init, pakai cache/demo: $error');
+      debugPrint(
+        'REST API belum terjangkau saat init, pakai cache/demo: $error',
+      );
       // Jika token tidak valid / 401, tetap simpan instance _api agar login bisa lewat server.
       if (error is RestApiException && error.statusCode == 401) {
         await api.signOut();
@@ -197,6 +238,15 @@ class AppStore extends ChangeNotifier {
   void _upsertUser(AppUser user) {
     _users.removeWhere((u) => u.uid == user.uid);
     _users.add(user);
+  }
+
+  void _replaceOfficers(List<AppUser> remoteOfficers) {
+    _users.removeWhere(
+      (u) => u.role == Role.petugas && u.uid != _currentUser?.uid,
+    );
+    for (final officer in remoteOfficers) {
+      _upsertUser(officer);
+    }
   }
 
   void _upsertReport(Report report) {
@@ -273,6 +323,14 @@ class AppStore extends ChangeNotifier {
       _currentUser = user;
       _upsertUser(user);
       try {
+        final remoteAreas = await api.fetchAreas();
+        _areas
+          ..clear()
+          ..addAll(remoteAreas);
+      } catch (error) {
+        debugPrint('Gagal memuat area setelah login: $error');
+      }
+      try {
         final remoteReports = await api.fetchReports();
         _reports
           ..clear()
@@ -280,6 +338,12 @@ class AppStore extends ChangeNotifier {
         _syncCounterFromReports();
       } catch (error) {
         debugPrint('Gagal memuat laporan setelah login: $error');
+      }
+      try {
+        final remoteOfficers = await api.fetchUsers();
+        _replaceOfficers(remoteOfficers);
+      } catch (error) {
+        debugPrint('Gagal memuat daftar petugas setelah login: $error');
       }
       await _save();
       notifyListeners();
@@ -761,6 +825,7 @@ class AppStore extends ChangeNotifier {
       'users': _users
           .map((u) => useRemoteAuth ? u.toPublicJson() : u.toJson())
           .toList(),
+      'areas': _areas.map((a) => a.toJson()).toList(),
       'reports': _reports.map((r) => r.toJson()).toList(),
       'counter': _counter,
       'session': _currentUser?.uid,
@@ -918,8 +983,7 @@ class AppStore extends ChangeNotifier {
         lat: 0.9189,
         lon: 104.4468,
         category: 'Sampah rumah tangga',
-        description:
-            'Sampah menumpuk di pinggir jalan sejak tiga hari lalu dan mulai berbau.',
+        description: 'Sampah menumpuk di pinggir jalan sejak tiga hari lalu dan mulai berbau.',
         status: ReportStatus.menunggu,
         age: const Duration(hours: 4),
         history: [
@@ -1169,8 +1233,7 @@ class AppStore extends ChangeNotifier {
         description: 'Ada karung sampah di depan ruko.',
         status: ReportStatus.ditolak,
         age: const Duration(days: 3),
-        rejectionReason:
-            'Lokasi sudah masuk jadwal pengangkutan rutin DLH, bukan titik sampah liar.',
+        rejectionReason: 'Lokasi sudah masuk jadwal pengangkutan rutin DLH, bukan titik sampah liar.',
         history: [
           h(
             'r-6',

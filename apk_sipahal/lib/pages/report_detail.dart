@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import '../core/utils.dart';
+import '../data/app_store.dart';
 import '../models/models.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
@@ -23,6 +24,18 @@ class ReportDetailPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final areaName = AppStore.instance.areaLabel(report.areaId);
+    final city = report.city?.trim() ?? '';
+    final district = report.district?.trim() ?? '';
+    final street = report.street?.trim() ?? '';
+    final landmark = (report.landmark ?? '').trim();
+    final hasLocationDetails =
+        areaName != null ||
+        city.isNotEmpty ||
+        district.isNotEmpty ||
+        street.isNotEmpty ||
+        landmark.isNotEmpty;
+
     return Scaffold(
       appBar: AppBar(title: Text('Laporan ${report.displayId}')),
       body: ListView(
@@ -63,6 +76,8 @@ class ReportDetailPage extends StatelessWidget {
                       icon: Icons.category_outlined,
                       label: report.category,
                     ),
+                    if (areaName != null)
+                      _Chip(icon: Icons.map_outlined, label: areaName),
                     _Chip(
                       icon: Icons.place_outlined,
                       label: report.locationText,
@@ -74,17 +89,62 @@ class ReportDetailPage extends StatelessWidget {
           ),
           const SectionTitle('Lokasi kejadian'),
           CardBox(
-            child: LocationPreview(
-              location: report.location,
-              height: 160,
-              onOpenMap: () => _navigate(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LocationPreview(
+                  location: report.location,
+                  height: 160,
+                  onOpenMap: () => _navigate(context),
+                ),
+                if (hasLocationDetails) ...[
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: AppColors.line),
+                  const SizedBox(height: 6),
+                  if (areaName != null)
+                    InfoRow(
+                      label: 'Area',
+                      value: areaName,
+                      icon: Icons.map_outlined,
+                    ),
+                  if (city.isNotEmpty)
+                    InfoRow(
+                      label: 'Kota',
+                      value: city,
+                      icon: Icons.location_city_rounded,
+                    ),
+                  if (district.isNotEmpty)
+                    InfoRow(
+                      label: 'Kecamatan',
+                      value: district,
+                      icon: Icons.holiday_village_outlined,
+                    ),
+                  if (street.isNotEmpty)
+                    InfoRow(
+                      label: 'Jalan',
+                      value: street,
+                      icon: Icons.signpost_outlined,
+                    ),
+                  if (landmark.isNotEmpty)
+                    InfoRow(
+                      label: 'Patokan',
+                      value: landmark,
+                      icon: Icons.place_outlined,
+                    ),
+                ],
+              ],
             ),
           ),
-          if (report.photoData != null) ...[
+          if (report.photoData != null &&
+              report.photoData!.trim().isNotEmpty) ...[
             const SectionTitle('Foto laporan'),
             ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: ReportPhoto(data: report.photoData!, height: 210),
+              child: ReportPhoto(
+                data: report.photoData!,
+                height: 210,
+                width: double.infinity,
+              ),
             ),
           ],
           if (report.status == ReportStatus.ditolak &&
@@ -121,6 +181,18 @@ class ReportDetailPage extends StatelessWidget {
               child: Text(
                 report.assignment!.workNote!,
                 style: const TextStyle(fontSize: 12.5, height: 1.45),
+              ),
+            ),
+          ],
+          if (report.assignment?.proofPhotoPath != null &&
+              report.assignment!.proofPhotoPath!.trim().isNotEmpty) ...[
+            const SectionTitle('Foto bukti pengerjaan'),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: ReportPhoto(
+                data: report.assignment!.proofPhotoPath!,
+                height: 210,
+                width: double.infinity,
               ),
             ),
           ],

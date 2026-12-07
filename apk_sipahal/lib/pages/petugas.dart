@@ -72,20 +72,32 @@ class TaskListPage extends StatelessWidget {
       builder: (context, _) {
         final user = store.currentUser;
         if (user == null) return const SizedBox.shrink();
+        final areaName = store.areaLabel(user.areaId);
         final all = store.reportsFor(user);
-        final active = all.where((r) => r.status.isActive || r.status == ReportStatus.dikerjakan).toList();
-        final todo = all.where((r) => r.status == ReportStatus.ditugaskan).length;
-        final working =
-            all.where((r) => r.status == ReportStatus.dikerjakan).length;
+        final active = all
+            .where(
+              (r) => r.status.isActive || r.status == ReportStatus.dikerjakan,
+            )
+            .toList();
+        final todo = all
+            .where((r) => r.status == ReportStatus.ditugaskan)
+            .length;
+        final working = all
+            .where((r) => r.status == ReportStatus.dikerjakan)
+            .length;
         return Column(
           children: [
             AppHeader(
               title: 'Daftar Tugas',
-              subtitle: '${user.name} · Petugas DLH',
+              subtitle: areaName != null
+                  ? '${user.name} · $areaName'
+                  : '${user.name} · Petugas DLH',
               actions: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.pale,
                     borderRadius: BorderRadius.circular(20),
@@ -101,6 +113,11 @@ class TaskListPage extends StatelessWidget {
                 ),
               ],
             ),
+            if (areaName != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                child: AreaBanner(label: 'Area tugas', areaName: areaName),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
@@ -131,8 +148,7 @@ class TaskListPage extends StatelessWidget {
                   ? const EmptyState(
                       icon: Icons.assignment_turned_in_outlined,
                       title: 'Tidak ada tugas aktif',
-                      message:
-                          'Tugas baru dari admin akan muncul di sini. Cek menu Riwayat untuk tugas yang sudah selesai.',
+                      message: 'Tugas baru dari admin akan muncul di sini. Cek menu Riwayat untuk tugas yang sudah selesai.',
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
@@ -140,6 +156,7 @@ class TaskListPage extends StatelessWidget {
                         for (final report in active)
                           ReportCard(
                             report: report,
+                            areaLabel: store.areaLabel(report.areaId),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -152,8 +169,7 @@ class TaskListPage extends StatelessWidget {
                                 PrimaryButton(
                                   label: 'Mulai',
                                   icon: Icons.play_arrow_rounded,
-                                  onPressed: () =>
-                                      startTask(context, report),
+                                  onPressed: () => startTask(context, report),
                                 ),
                               if (report.status == ReportStatus.dikerjakan)
                                 PrimaryButton(
@@ -185,6 +201,7 @@ class TaskHistoryPage extends StatelessWidget {
       builder: (context, _) {
         final user = store.currentUser;
         if (user == null) return const SizedBox.shrink();
+        final areaName = store.areaLabel(user.areaId);
         final done = store
             .reportsFor(user)
             .where((r) => r.status == ReportStatus.selesai)
@@ -193,15 +210,16 @@ class TaskHistoryPage extends StatelessWidget {
           children: [
             AppHeader(
               title: 'Riwayat Tugas',
-              subtitle: '${done.length} tugas selesai',
+              subtitle: areaName != null
+                  ? '${done.length} tugas selesai · $areaName'
+                  : '${done.length} tugas selesai',
             ),
             Expanded(
               child: done.isEmpty
                   ? const EmptyState(
                       icon: Icons.history_rounded,
                       title: 'Belum ada riwayat',
-                      message:
-                          'Tugas yang sudah diselesaikan akan tersimpan di sini.',
+                      message: 'Tugas yang sudah diselesaikan akan tersimpan di sini.',
                     )
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
@@ -209,6 +227,7 @@ class TaskHistoryPage extends StatelessWidget {
                         for (final report in done)
                           ReportCard(
                             report: report,
+                            areaLabel: store.areaLabel(report.areaId),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -441,7 +460,7 @@ class _CompleteSheetState extends State<_CompleteSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              widget.report.locationText,
+              widget.report.fullLocationSummary,
               style: const TextStyle(fontSize: 12, color: AppColors.muted),
             ),
             const SizedBox(height: 16),

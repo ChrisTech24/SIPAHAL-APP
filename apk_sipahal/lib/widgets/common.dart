@@ -85,56 +85,56 @@ class AppHeader extends StatelessWidget {
       bottom: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
-      child: Row(
-        children: [
-          if (showBack)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: IconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: AppColors.line),
-                ),
-                icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              ),
-            )
-          else
-            const Padding(
-              padding: EdgeInsets.only(right: 10),
-              child: AppLogo(size: 42, light: false),
-            ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.navy,
-                    letterSpacing: -0.3,
+        child: Row(
+          children: [
+            if (showBack)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: IconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AppColors.line),
                   ),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
                 ),
-                if (subtitle != null)
+              )
+            else
+              const Padding(
+                padding: EdgeInsets.only(right: 10),
+                child: AppLogo(size: 42, light: false),
+              ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    subtitle!,
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.muted,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.navy,
+                      letterSpacing: -0.3,
                     ),
                   ),
-              ],
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-          ...actions,
-        ],
-      ),
+            ...actions,
+          ],
+        ),
       ),
     );
   }
@@ -219,11 +219,7 @@ class StatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            status.icon,
-            size: compact ? 12 : 14,
-            color: status.textColor,
-          ),
+          Icon(status.icon, size: compact ? 12 : 14, color: status.textColor),
           const SizedBox(width: 4),
           Text(
             status.label,
@@ -275,15 +271,27 @@ class ReportCard extends StatelessWidget {
     this.onTap,
     this.actions = const [],
     this.showReporter = false,
+    this.areaLabel,
   });
 
   final Report report;
   final VoidCallback? onTap;
   final List<Widget> actions;
   final bool showReporter;
+  final String? areaLabel;
 
   @override
   Widget build(BuildContext context) {
+    final structured = report.structuredAddress;
+    final showStructured =
+        structured.isNotEmpty &&
+        structured.toLowerCase() != report.locationText.trim().toLowerCase();
+    final effectiveArea = areaLabel?.trim().isNotEmpty == true
+        ? areaLabel!.trim()
+        : (report.district?.trim().isNotEmpty == true
+              ? report.district!.trim()
+              : report.areaId?.trim());
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
@@ -326,14 +334,31 @@ class ReportCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(
-                        report.locationText,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            report.locationText,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (showStructured) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              structured,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],
@@ -359,6 +384,8 @@ class ReportCard extends StatelessWidget {
                       icon: Icons.category_outlined,
                       label: report.category,
                     ),
+                    if (effectiveArea != null && effectiveArea.isNotEmpty)
+                      _MiniChip(icon: Icons.map_outlined, label: effectiveArea),
                     if (showReporter)
                       _MiniChip(
                         icon: Icons.person_outline_rounded,
@@ -456,9 +483,10 @@ class StatusTimeline extends StatelessWidget {
                   .fold<StatusHistoryEntry?>(
                     null,
                     (latest, entry) =>
-                        latest == null || entry.createdAt.isAfter(latest.createdAt)
-                            ? entry
-                            : latest,
+                        latest == null ||
+                            entry.createdAt.isAfter(latest.createdAt)
+                        ? entry
+                        : latest,
                   ),
               isLast: i == steps.length - 1,
               reached: report.history.any((h) => h.toStatus == steps[i]),
@@ -747,6 +775,94 @@ class StatCard extends StatelessWidget {
   }
 }
 
+class AreaBanner extends StatelessWidget {
+  const AreaBanner({
+    super.key,
+    required this.label,
+    required this.areaName,
+    this.trailing,
+  });
+
+  final String label;
+  final String areaName;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.pale.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.teal.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.map_rounded,
+              size: 18,
+              color: AppColors.teal,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
+                ),
+                Text(
+                  areaName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (trailing != null && trailing!.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Text(
+                trailing!,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.navy,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class CardBox extends StatelessWidget {
   const CardBox({super.key, required this.child, this.padding});
 
@@ -769,11 +885,7 @@ class CardBox extends StatelessWidget {
 }
 
 class AsyncValue<T> extends StatelessWidget {
-  const AsyncValue({
-    super.key,
-    required this.value,
-    required this.builder,
-  });
+  const AsyncValue({super.key, required this.value, required this.builder});
 
   final T? value;
   final Widget Function(T value) builder;

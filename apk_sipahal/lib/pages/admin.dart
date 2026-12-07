@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -18,6 +20,9 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int _index = 0;
+  Timer? _refreshTimer;
+  int _knownReportCount = 0;
+  bool _refreshing = false;
 
   static const _labels = <String>[
     'Dashboard',
@@ -39,6 +44,51 @@ class _AdminShellState extends State<AdminShell> {
     Icons.assignment_ind_rounded,
     Icons.monitor_heart_rounded,
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _knownReportCount = AppStore.instance.reports.length;
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _refreshReports(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshReports() async {
+    if (_refreshing || !mounted) return;
+    _refreshing = true;
+    final previousCount = _knownReportCount;
+    try {
+      await AppStore.instance.refresh();
+      if (!mounted) return;
+
+      final currentCount = AppStore.instance.reports.length;
+      final newReports = currentCount - previousCount;
+      _knownReportCount = currentCount;
+
+      if (newReports > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              newReports == 1
+                  ? 'Laporan baru masuk.'
+                  : '$newReports laporan baru masuk.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      _refreshing = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -145,10 +195,11 @@ class AdminDashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = AppStore.instance;
-    final user = store.currentUser;
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
+        final user = store.currentUser;
+        final areaName = store.areaLabel(user?.areaId);
         final reports = store.reports;
         int count(ReportStatus s) => reports.where((r) => r.status == s).length;
         final recent = reports.take(4).toList();
@@ -156,7 +207,9 @@ class AdminDashboardPage extends StatelessWidget {
           children: [
             AppHeader(
               title: 'Dashboard Admin',
-              subtitle: 'Halo, ${user?.name ?? 'Admin'} · DLH',
+              subtitle: areaName != null
+                  ? 'Halo, ${user?.name ?? 'Admin'} · $areaName'
+                  : 'Halo, ${user?.name ?? 'Admin'} · DLH',
               actions: [
                 IconButton(
                   onPressed: () => Navigator.push(
@@ -175,6 +228,14 @@ class AdminDashboardPage extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
                 children: [
+                  if (areaName != null) ...[
+                    AreaBanner(
+                      label: 'Area kelola',
+                      areaName: areaName,
+                      trailing: '${store.officers.length} petugas',
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -269,6 +330,7 @@ class AdminDashboardPage extends StatelessWidget {
                       ReportCard(
                         report: report,
                         showReporter: true,
+                        areaLabel: store.areaLabel(report.areaId),
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -298,11 +360,14 @@ class VerificationPage extends StatelessWidget {
         final pending = store.reports
             .where((r) => r.status == ReportStatus.menunggu)
             .toList();
+        final areaName = store.areaLabel(store.currentUser?.areaId);
         return Column(
           children: [
             AppHeader(
               title: 'Verifikasi Laporan',
-              subtitle: '${pending.length} laporan menunggu',
+              subtitle: areaName != null
+                  ? '${pending.length} laporan menunggu · $areaName'
+                  : '${pending.length} laporan menunggu',
             ),
             Expanded(
               child: pending.isEmpty
@@ -318,6 +383,7 @@ class VerificationPage extends StatelessWidget {
                           ReportCard(
                             report: report,
                             showReporter: true,
+                            areaLabel: store.areaLabel(report.areaId),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -449,11 +515,14 @@ class AssignmentPage extends StatelessWidget {
         final verified = store.reports
             .where((r) => r.status == ReportStatus.diverifikasi)
             .toList();
+        final areaName = store.areaLabel(store.currentUser?.areaId);
         return Column(
           children: [
             AppHeader(
               title: 'Penugasan Petugas',
-              subtitle: '${verified.length} laporan siap ditugaskan',
+              subtitle: areaName != null
+                  ? '${verified.length} laporan siap ditugaskan · $areaName'
+                  : '${verified.length} laporan siap ditugaskan',
             ),
             Expanded(
               child: verified.isEmpty
@@ -469,6 +538,7 @@ class AssignmentPage extends StatelessWidget {
                           ReportCard(
                             report: report,
                             showReporter: true,
+                            areaLabel: store.areaLabel(report.areaId),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -556,75 +626,89 @@ class _AssignSheetState extends State<_AssignSheet> {
   @override
   Widget build(BuildContext context) {
     final store = AppStore.instance;
-    final officers = store.officers;
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          4,
-          20,
-          MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Pilih petugas',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.navy,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${widget.report.displayId} · ${widget.report.locationText}',
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-              const SizedBox(height: 14),
-              if (officers.isEmpty)
+      builder: (context, _) {
+        final officers = store.officers;
+        final reportArea = store.areaLabel(
+          widget.report.areaId ?? widget.admin.areaId,
+        );
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 const Text(
-                  'Belum ada akun petugas aktif.',
-                  style: TextStyle(fontSize: 12.5, color: AppColors.red),
-                )
-              else
-                for (final officer in officers)
-                  _OfficerTile(
-                    officer: officer,
-                    activeTasks: store.reports
-                        .where(
-                          (r) =>
-                              r.assignedOfficerId == officer.uid &&
-                              r.status.isActive,
-                        )
-                        .length,
-                    selected: _officerId == officer.uid,
-                    onTap: () => setState(() {
-                      _officerId = officer.uid;
-                      _error = null;
-                    }),
+                  'Pilih petugas',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
                   ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
+                ),
+                const SizedBox(height: 4),
                 Text(
-                  _error!,
-                  style: const TextStyle(color: AppColors.red, fontSize: 12),
+                  '${widget.report.displayId} · ${widget.report.fullLocationSummary}',
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+                if (reportArea != null) ...[
+                  const SizedBox(height: 10),
+                  AreaBanner(
+                    label: 'Area penugasan',
+                    areaName: reportArea,
+                    trailing: '${officers.length} petugas',
+                  ),
+                ],
+                const SizedBox(height: 14),
+                if (officers.isEmpty)
+                  const Text(
+                    'Belum ada akun petugas aktif di area ini.',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.red),
+                  )
+                else
+                  for (final officer in officers)
+                    _OfficerTile(
+                      officer: officer,
+                      areaLabel: store.areaLabel(officer.areaId),
+                      activeTasks: store.reports
+                          .where(
+                            (r) =>
+                                r.assignedOfficerId == officer.uid &&
+                                r.status.isActive,
+                          )
+                          .length,
+                      selected: _officerId == officer.uid,
+                      onTap: () => setState(() {
+                        _officerId = officer.uid;
+                        _error = null;
+                      }),
+                    ),
+                if (_error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _error!,
+                    style: const TextStyle(color: AppColors.red, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  label: 'Tugaskan sekarang',
+                  icon: Icons.assignment_turned_in_rounded,
+                  loading: _saving,
+                  onPressed: () => _submit(store),
                 ),
               ],
-              const SizedBox(height: 16),
-              PrimaryButton(
-                label: 'Tugaskan sekarang',
-                icon: Icons.assignment_turned_in_rounded,
-                loading: _saving,
-                onPressed: () => _submit(store),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -635,12 +719,14 @@ class _OfficerTile extends StatelessWidget {
     required this.activeTasks,
     required this.selected,
     required this.onTap,
+    this.areaLabel,
   });
 
   final AppUser officer;
   final int activeTasks;
   final bool selected;
   final VoidCallback onTap;
+  final String? areaLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -691,6 +777,17 @@ class _OfficerTile extends StatelessWidget {
                         color: AppColors.muted,
                       ),
                     ),
+                    if (areaLabel != null)
+                      Text(
+                        'Area: $areaLabel',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.teal,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -729,11 +826,14 @@ class _MonitoringPageState extends State<MonitoringPage> {
         final data = _filter == null
             ? all
             : all.where((r) => r.status == _filter).toList();
+        final areaName = store.areaLabel(store.currentUser?.areaId);
         return Column(
           children: [
             AppHeader(
               title: 'Monitoring Laporan',
-              subtitle: '${all.length} laporan · ${data.length} ditampilkan',
+              subtitle: areaName != null
+                  ? '${data.length}/${all.length} laporan · $areaName'
+                  : '${all.length} laporan · ${data.length} ditampilkan',
             ),
             SizedBox(
               height: 36,
@@ -770,6 +870,7 @@ class _MonitoringPageState extends State<MonitoringPage> {
                           ReportCard(
                             report: report,
                             showReporter: true,
+                            areaLabel: store.areaLabel(report.areaId),
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(

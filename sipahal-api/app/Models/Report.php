@@ -15,6 +15,11 @@ class Report extends Model
         'display_id',
         'reporter_id',
         'reporter_name',
+        'area_id',
+        'city',
+        'district',
+        'street',
+        'landmark',
         'location_text',
         'latitude',
         'longitude',
@@ -40,5 +45,10 @@ class Report extends Model
     public function histories(): HasMany
     {
         return $this->hasMany(ReportHistory::class, 'report_id');
+    }
+
+    public function area()
+    {
+        return $this->belongsTo(Area::class);
     }
 }

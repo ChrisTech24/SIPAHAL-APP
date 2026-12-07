@@ -1,0 +1,121 @@
+import 'package:apk_sipahal/core/utils.dart';
+import 'package:apk_sipahal/models/models.dart';
+import 'package:apk_sipahal/widgets/common.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('formatDateTime converts UTC timestamps to local time', () {
+    final utcTime = DateTime.utc(2026, 12, 6, 16, 40);
+    final localTime = utcTime.toLocal();
+    final expectedHh = localTime.hour.toString().padLeft(2, '0');
+    final expectedMm = localTime.minute.toString().padLeft(2, '0');
+
+    expect(formatDateTime(utcTime), endsWith('• $expectedHh:$expectedMm'));
+    expect(
+      timeAgo(DateTime.now().add(const Duration(seconds: 5))),
+      'baru saja',
+    );
+  });
+
+  test('Area.displayLabel formats name and city without duplication', () {
+    const areaWithCity = Area(
+      id: 'area-a',
+      name: 'Kecamatan A',
+      city: 'Batam',
+      district: 'Kecamatan A',
+    );
+    const areaContainingCity = Area(
+      id: 'area-c',
+      name: 'Batam Kota',
+      city: 'Batam',
+      district: 'Batam Kota',
+    );
+    const areaNoCity = Area(id: 'area-x', name: 'Wilayah Khusus');
+
+    expect(areaWithCity.displayLabel, 'Kecamatan A, Batam');
+    expect(areaContainingCity.displayLabel, 'Batam Kota');
+    expect(areaNoCity.displayLabel, 'Wilayah Khusus');
+  });
+
+  test('Report structuredAddress and fullLocationSummary format fields', () {
+    final now = DateTime(2026, 12, 6, 12);
+    final report = Report(
+      id: 'rep-1',
+      displayId: 'SPH-0001',
+      reporterId: 'u-warga',
+      reporterName: 'Ayu Lestari',
+      areaId: 'area-a',
+      city: 'Batam',
+      district: 'Kecamatan A',
+      street: 'Jalan Merdeka',
+      landmark: 'Depan kantor kelurahan',
+      locationText: 'Depan kantor kelurahan',
+      latitude: 1.13,
+      longitude: 104.05,
+      category: 'Sampah rumah tangga',
+      description: 'Tumpukan sampah di pinggir jalan.',
+      status: ReportStatus.menunggu,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    expect(report.structuredAddress, 'Jalan Merdeka, Kecamatan A, Batam');
+    expect(
+      report.fullLocationSummary,
+      'Depan kantor kelurahan · Jalan Merdeka, Kecamatan A, Batam',
+    );
+  });
+
+  testWidgets('AreaBanner and ReportCard display area and structured address', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 12, 6, 12);
+    final report = Report(
+      id: 'rep-1',
+      displayId: 'SPH-0001',
+      reporterId: 'u-warga',
+      reporterName: 'Ayu Lestari',
+      areaId: 'area-a',
+      city: 'Batam',
+      district: 'Kecamatan A',
+      street: 'Jalan Merdeka',
+      landmark: 'Depan kantor kelurahan',
+      locationText: 'Depan kantor kelurahan',
+      latitude: 1.13,
+      longitude: 104.05,
+      category: 'Sampah rumah tangga',
+      description: 'Tumpukan sampah di pinggir jalan.',
+      status: ReportStatus.menunggu,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              const AreaBanner(
+                label: 'Area kelola',
+                areaName: 'Kecamatan A, Batam',
+                trailing: '2 petugas',
+              ),
+              ReportCard(
+                report: report,
+                showReporter: true,
+                areaLabel: 'Kecamatan A, Batam',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Area kelola'), findsOneWidget);
+    expect(find.text('2 petugas'), findsOneWidget);
+    expect(find.text('Kecamatan A, Batam'), findsNWidgets(2));
+    expect(find.text('Depan kantor kelurahan'), findsOneWidget);
+    expect(find.text('Jalan Merdeka, Kecamatan A, Batam'), findsOneWidget);
+  });
+}

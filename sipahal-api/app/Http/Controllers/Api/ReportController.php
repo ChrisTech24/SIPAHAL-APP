@@ -3,13 +3,41 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ReportController extends Controller
 {
-    private function formatReport(object $row): array
+    private function formatTimestamp(?string $value): ?string
+    {
+        if (!$value) {
+            return null;
+        }
+
+        return Carbon::parse($value, config('app.timezone'))->toIso8601String();
+    }
+
+    private function normalizeStorageUrl(?string $value, ?Request $request): ?string
+    {
+        if (!$value || !$request) {
+            return $value;
+        }
+
+        if (preg_match('#^(?:https?://[^/]+)?/(?:storage/reports|api/reports/photos)/([A-Za-z0-9._-]+)$#', $value, $matches)) {
+            return $request->getSchemeAndHttpHost() . '/api/reports/photos/' . $matches[1];
+        }
+
+        if (preg_match('#^(?:https?://[^/]+)?(/storage/.+)$#', $value, $matches)) {
+            return $request->getSchemeAndHttpHost() . $matches[1];
+        }
+
+        return $value;
+    }
+
+    private function formatReport(object $row, ?Request $request = null): array
     {
         $histories = DB::table('report_histories')
             ->where('report_id', $row->id)
@@ -24,16 +52,29 @@ class ReportController extends Controller
                     'changedBy' => $h->changed_by,
                     'changedByName' => $h->changed_by_name,
                     'note' => $h->note,
-                    'createdAt' => $h->created_at,
+                    'createdAt' => $this->formatTimestamp($h->created_at),
                 ];
             })
             ->values();
+
+        $assignment = $row->assignment_json ? json_decode($row->assignment_json, true) : null;
+        if (is_array($assignment) && !empty($assignment['proofPhotoPath'])) {
+            $assignment['proofPhotoPath'] = $this->normalizeStorageUrl(
+                (string) $assignment['proofPhotoPath'],
+                $request
+            );
+        }
 
         return [
             'id' => $row->id,
             'displayId' => $row->display_id ?? $row->id,
             'reporterId' => $row->reporter_id,
             'reporterName' => $row->reporter_name,
+            'areaId' => $row->area_id,
+            'city' => $row->city,
+            'district' => $row->district,
+            'street' => $row->street,
+            'landmark' => $row->landmark,
             'locationText' => $row->location_text,
             'latitude' => $row->latitude !== null ? (float) $row->latitude : null,
             'longitude' => $row->longitude !== null ? (float) $row->longitude : null,
@@ -43,10 +84,10 @@ class ReportController extends Controller
             'rejectionReason' => $row->rejection_reason,
             'assignedOfficerId' => $row->assigned_officer_id,
             'assignedOfficerName' => $row->assigned_officer_name,
-            'photoData' => $row->photo_data,
-            'assignment' => $row->assignment_json ? json_decode($row->assignment_json, true) : null,
-            'createdAt' => $row->created_at,
-            'updatedAt' => $row->updated_at,
+            'photoData' => $this->normalizeStorageUrl($row->photo_data, $request),
+            'assignment' => $assignment,
+            'createdAt' => $this->formatTimestamp($row->created_at),
+            'updatedAt' => $this->formatTimestamp($row->updated_at),
             'history' => $histories,
             'histories' => $histories,
         ];
@@ -66,6 +107,18 @@ class ReportController extends Controller
         }
 
         $user = $request->user();
+        if ($user?->role === 'admin' && $user->area_id !== $report->area_id) {
+            return response()->json([
+                'message' => 'Admin hanya dapat mengelola laporan di area sendiri.',
+            ], 403);
+        }
+
+        if ($user?->role === 'petugas' && $report->assigned_officer_id !== $user->id) {
+            return response()->json([
+                'message' => 'Petugas hanya dapat mengelola tugas miliknya.',
+            ], 403);
+        }
+
         $now = now();
         $fromStatus = $report->status;
         $toStatus = $overrides['status'] ?? $request->input('status', $defaultToStatus);
@@ -119,13 +172,22 @@ class ReportController extends Controller
 
         return response()->json([
             'message' => $successMessage,
-            'data' => $this->formatReport($updated),
+            'data' => $this->formatReport($updated, $request),
         ]);
     }
 
     public function index(Request $request)
     {
         $query = DB::table('reports')->orderByDesc('created_at');
+        $user = $request->user();
+
+        if ($user?->role === 'admin' && $user->area_id) {
+            $query->where('area_id', $user->area_id);
+        } elseif ($user?->role === 'petugas') {
+            $query->where('assigned_officer_id', $user->id);
+        } elseif ($user?->role === 'warga') {
+            $query->where('reporter_id', $user->id);
+        }
 
         if ($request->filled('status') && $request->status !== 'semua') {
             $query->where('status', $request->status);
@@ -135,7 +197,7 @@ class ReportController extends Controller
             $query->where('category', $request->category);
         }
 
-        $reports = $query->get()->map(fn ($row) => $this->formatReport($row))->values();
+        $reports = $query->get()->map(fn ($row) => $this->formatReport($row, $request))->values();
 
         return response()->json([
             'data' => $reports,
@@ -156,12 +218,48 @@ class ReportController extends Controller
         $category = $request->input('category', 'Sampah rumah tangga');
         $description = $request->input('description', '');
         $photoData = $request->input('photoData') ?? $request->input('photo_data');
+        $city = trim((string) ($request->input('city') ?? ''));
+        $district = trim((string) ($request->input('district') ?? ''));
+        $areaId = $request->input('areaId') ?? $request->input('area_id');
+
+        if ($areaId && !DB::table('areas')->where('id', $areaId)->exists()) {
+            $areaId = null;
+        }
+
+        if (!$areaId && $district !== '') {
+            $districtLower = mb_strtolower($district);
+            $cityCompact = preg_replace('/\s+/', '', mb_strtolower($city));
+            $matchedArea = DB::table('areas')
+                ->get()
+                ->first(function ($area) use ($districtLower, $cityCompact) {
+                    $areaDistrict = mb_strtolower((string) ($area->district ?? ''));
+                    $areaName = mb_strtolower((string) ($area->name ?? ''));
+                    $areaCityCompact = preg_replace('/\s+/', '', mb_strtolower((string) ($area->city ?? '')));
+                    $districtMatches = $areaDistrict === $districtLower
+                        || $areaName === $districtLower
+                        || ($areaDistrict !== '' && str_contains($districtLower, $areaDistrict));
+                    if (!$districtMatches) {
+                        return false;
+                    }
+
+                    return $cityCompact === '' || $areaCityCompact === '' || $areaCityCompact === $cityCompact;
+                });
+
+            if ($matchedArea) {
+                $areaId = $matchedArea->id;
+            }
+        }
 
         DB::table('reports')->insert([
             'id' => $id,
             'display_id' => $displayId,
             'reporter_id' => $user?->id ?? $request->input('reporterId'),
             'reporter_name' => $user?->name ?? $request->input('reporterName') ?? 'Warga',
+            'area_id' => $areaId,
+            'city' => $city !== '' ? $city : null,
+            'district' => $district !== '' ? $district : null,
+            'street' => $request->input('street'),
+            'landmark' => $request->input('landmark'),
             'location_text' => $locationText,
             'latitude' => $latitude,
             'longitude' => $longitude,
@@ -192,12 +290,18 @@ class ReportController extends Controller
 
         return response()->json([
             'message' => 'Laporan berhasil dikirim',
-            'data' => $this->formatReport($created),
+            'data' => $this->formatReport($created, $request),
         ], 201);
     }
 
     public function verify(Request $request, string $id)
     {
+        if ($request->user()?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya admin yang dapat memverifikasi laporan.',
+            ], 403);
+        }
+
         return $this->applyStatusChange(
             $request,
             $id,
@@ -209,6 +313,12 @@ class ReportController extends Controller
 
     public function reject(Request $request, string $id)
     {
+        if ($request->user()?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya admin yang dapat menolak laporan.',
+            ], 403);
+        }
+
         return $this->applyStatusChange(
             $request,
             $id,
@@ -220,6 +330,12 @@ class ReportController extends Controller
 
     public function assign(Request $request, string $id)
     {
+        if ($request->user()?->role !== 'admin') {
+            return response()->json([
+                'message' => 'Hanya admin yang dapat menugaskan laporan.',
+            ], 403);
+        }
+
         $officerId = $request->input('officerId')
             ?? $request->input('assignedOfficerId')
             ?? $request->input('officer_id');
@@ -229,11 +345,28 @@ class ReportController extends Controller
         }
 
         $officer = DB::table('users')->where('id', $officerId)->first();
-        if (!$officer) {
+        if (!$officer || $officer->role !== 'petugas') {
             return response()->json(['message' => 'Petugas tidak ditemukan.'], 404);
         }
 
         $admin = $request->user();
+        $report = DB::table('reports')->where('id', $id)->first();
+        if (!$report) {
+            return response()->json(['message' => 'Laporan tidak ditemukan.'], 404);
+        }
+
+        if ($admin?->role === 'admin' && $admin->area_id !== $report->area_id) {
+            return response()->json([
+                'message' => 'Admin hanya dapat menugaskan laporan di area sendiri.',
+            ], 403);
+        }
+
+        if ($officer->area_id !== $report->area_id) {
+            return response()->json([
+                'message' => 'Petugas harus berasal dari area laporan.',
+            ], 422);
+        }
+
         $now = now()->toIso8601String();
         $officerName = $officer->name ?? 'Petugas';
 
@@ -274,6 +407,12 @@ class ReportController extends Controller
         }
 
         $user = $request->user();
+        if ($user?->role !== 'petugas' || $report->assigned_officer_id !== $user->id) {
+            return response()->json([
+                'message' => 'Petugas hanya dapat memulai tugas yang ditugaskan kepadanya.',
+            ], 403);
+        }
+
         $now = now()->toIso8601String();
         $existing = $report->assignment_json ? json_decode($report->assignment_json, true) : [];
 
@@ -310,6 +449,12 @@ class ReportController extends Controller
         }
 
         $user = $request->user();
+        if ($user?->role !== 'petugas' || $report->assigned_officer_id !== $user->id) {
+            return response()->json([
+                'message' => 'Petugas hanya dapat menyelesaikan tugas yang ditugaskan kepadanya.',
+            ], 403);
+        }
+
         $now = now()->toIso8601String();
         $workNote = trim((string) ($request->input('note') ?? ''));
         if ($workNote === '') {
@@ -360,12 +505,26 @@ class ReportController extends Controller
         );
     }
 
+    public function photo(string $filename)
+    {
+        $safeName = basename($filename);
+        $relativePath = 'reports/' . $safeName;
+        if (!Storage::disk('public')->exists($relativePath)) {
+            abort(404);
+        }
+
+        return response()->file(Storage::disk('public')->path($relativePath), [
+            'Access-Control-Allow-Origin' => '*',
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
     public function upload(Request $request)
     {
         if ($request->hasFile('photo')) {
             $file = $request->file('photo');
             $path = $file->store('reports', 'public');
-            $url = asset('storage/' . $path);
+            $url = $request->getSchemeAndHttpHost() . '/api/reports/photos/' . basename($path);
 
             return response()->json([
                 'message' => 'Foto berhasil diunggah',

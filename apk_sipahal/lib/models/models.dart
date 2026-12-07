@@ -102,6 +102,39 @@ class LocationData {
   );
 }
 
+class Area {
+  const Area({required this.id, required this.name, this.city, this.district});
+
+  final String id;
+  final String name;
+  final String? city;
+  final String? district;
+
+  String get displayLabel {
+    final trimmedName = name.trim();
+    final trimmedCity = city?.trim() ?? '';
+    if (trimmedCity.isNotEmpty &&
+        !trimmedName.toLowerCase().contains(trimmedCity.toLowerCase())) {
+      return '$trimmedName, $trimmedCity';
+    }
+    return trimmedName.isNotEmpty ? trimmedName : id;
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'city': city,
+    'district': district,
+  };
+
+  factory Area.fromJson(Map<String, dynamic> json) => Area(
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    city: json['city'] as String?,
+    district: json['district'] as String?,
+  );
+}
+
 class AppUser {
   const AppUser({
     required this.uid,
@@ -110,6 +143,7 @@ class AppUser {
     required this.phone,
     required this.role,
     this.isActive = true,
+    this.areaId,
     required this.createdAt,
     this.password = '',
   });
@@ -120,6 +154,7 @@ class AppUser {
   final String phone;
   final Role role;
   final bool isActive;
+  final String? areaId;
   final DateTime createdAt;
 
   /// Hanya untuk demo lokal (nanti diganti Firebase Authentication).
@@ -132,6 +167,7 @@ class AppUser {
     phone: phone ?? this.phone,
     role: role,
     isActive: isActive,
+    areaId: areaId,
     createdAt: createdAt,
     password: password,
   );
@@ -143,6 +179,7 @@ class AppUser {
     'phone': phone,
     'role': role.id,
     'isActive': isActive,
+    'areaId': areaId,
     'createdAt': createdAt.toIso8601String(),
     'password': password,
   };
@@ -155,6 +192,7 @@ class AppUser {
     'phone': phone,
     'role': role.id,
     'isActive': isActive,
+    'areaId': areaId,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -165,8 +203,10 @@ class AppUser {
     phone: json['phone'] as String? ?? '',
     role: Role.fromId(json['role'] as String?),
     isActive: json['isActive'] as bool? ?? true,
+    areaId: json['areaId'] as String?,
     createdAt:
-        DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+        DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
+        DateTime.now(),
     password: json['password'] as String? ?? '',
   );
 }
@@ -215,7 +255,7 @@ class StatusHistoryEntry {
         changedByName: json['changedByName'] as String? ?? '',
         note: json['note'] as String?,
         createdAt:
-            DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
             DateTime.now(),
       );
 }
@@ -284,10 +324,11 @@ class Assignment {
     assignedBy: json['assignedBy'] as String? ?? '',
     status: ReportStatus.fromId(json['status'] as String?),
     assignedAt:
-        DateTime.tryParse(json['assignedAt'] as String? ?? '') ??
+        DateTime.tryParse(json['assignedAt'] as String? ?? '')?.toLocal() ??
         DateTime.now(),
-    startedAt: DateTime.tryParse(json['startedAt'] as String? ?? ''),
-    completedAt: DateTime.tryParse(json['completedAt'] as String? ?? ''),
+    startedAt: DateTime.tryParse(json['startedAt'] as String? ?? '')?.toLocal(),
+    completedAt: DateTime.tryParse(json['completedAt'] as String? ?? '')
+        ?.toLocal(),
     workNote: json['workNote'] as String?,
     proofPhotoPath: json['proofPhotoPath'] as String?,
   );
@@ -308,6 +349,11 @@ class Report {
     required this.createdAt,
     required this.updatedAt,
     this.rejectionReason,
+    this.areaId,
+    this.city,
+    this.district,
+    this.street,
+    this.landmark,
     this.assignedOfficerId,
     this.assignedOfficerName,
     this.photoData,
@@ -326,6 +372,11 @@ class Report {
   final String description;
   final ReportStatus status;
   final String? rejectionReason;
+  final String? areaId;
+  final String? city;
+  final String? district;
+  final String? street;
+  final String? landmark;
   final String? assignedOfficerId;
   final String? assignedOfficerName;
   final String? photoData;
@@ -339,6 +390,28 @@ class Report {
     latitude: latitude,
     longitude: longitude,
   );
+
+  /// Ringkasan alamat terstruktur (jalan, kecamatan, kota) jika tersedia.
+  String get structuredAddress {
+    final parts = <String>[
+      if (street != null && street!.trim().isNotEmpty) street!.trim(),
+      if (district != null && district!.trim().isNotEmpty) district!.trim(),
+      if (city != null && city!.trim().isNotEmpty) city!.trim(),
+    ];
+    return parts.join(', ');
+  }
+
+  /// Ringkasan lokasi lengkap (patokan + alamat terstruktur) untuk tampilan UI.
+  String get fullLocationSummary {
+    final structured = structuredAddress;
+    final landmarkText = (landmark ?? locationText).trim();
+    if (structured.isEmpty) return locationText;
+    if (landmarkText.isEmpty ||
+        structured.toLowerCase().contains(landmarkText.toLowerCase())) {
+      return structured;
+    }
+    return '$landmarkText · $structured';
+  }
 
   bool get hasValidCoordinates =>
       latitude != 0 && longitude != 0 && latitude.abs() <= 90;
@@ -362,6 +435,11 @@ class Report {
     displayId: displayId,
     reporterId: reporterId,
     reporterName: reporterName,
+    areaId: areaId,
+    city: city,
+    district: district,
+    street: street,
+    landmark: landmark,
     locationText: locationText ?? this.locationText,
     latitude: latitude ?? this.latitude,
     longitude: longitude ?? this.longitude,
@@ -383,6 +461,11 @@ class Report {
     'displayId': displayId,
     'reporterId': reporterId,
     'reporterName': reporterName,
+    'areaId': areaId,
+    'city': city,
+    'district': district,
+    'street': street,
+    'landmark': landmark,
     'locationText': locationText,
     'latitude': latitude,
     'longitude': longitude,
@@ -404,6 +487,11 @@ class Report {
     displayId: json['displayId'] as String? ?? '',
     reporterId: json['reporterId'] as String? ?? '',
     reporterName: json['reporterName'] as String? ?? '',
+    areaId: json['areaId'] as String?,
+    city: json['city'] as String?,
+    district: json['district'] as String?,
+    street: json['street'] as String?,
+    landmark: json['landmark'] as String?,
     locationText: json['locationText'] as String? ?? '',
     latitude: (json['latitude'] as num?)?.toDouble() ?? 0,
     longitude: (json['longitude'] as num?)?.toDouble() ?? 0,
@@ -421,9 +509,11 @@ class Report {
         .map((e) => StatusHistoryEntry.fromJson(e as Map<String, dynamic>))
         .toList(),
     createdAt:
-        DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+        DateTime.tryParse(json['createdAt'] as String? ?? '')?.toLocal() ??
+        DateTime.now(),
     updatedAt:
-        DateTime.tryParse(json['updatedAt'] as String? ?? '') ?? DateTime.now(),
+        DateTime.tryParse(json['updatedAt'] as String? ?? '')?.toLocal() ??
+        DateTime.now(),
   );
 }
 
@@ -442,6 +532,11 @@ class CreateReportInput {
     required this.reporterId,
     required this.reporterName,
     required this.location,
+    this.areaId,
+    this.city,
+    this.district,
+    this.street,
+    this.landmark,
     required this.category,
     required this.description,
     this.photoData,
@@ -450,6 +545,11 @@ class CreateReportInput {
   final String reporterId;
   final String reporterName;
   final LocationData location;
+  final String? areaId;
+  final String? city;
+  final String? district;
+  final String? street;
+  final String? landmark;
   final String category;
   final String description;
   final String? photoData;

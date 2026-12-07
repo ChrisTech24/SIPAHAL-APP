@@ -19,10 +19,8 @@ class RestApiException implements Exception {
 }
 
 class RestBackend {
-  RestBackend({
-    required this.baseUrl,
-    http.Client? client,
-  }) : _client = client ?? http.Client();
+  RestBackend({required this.baseUrl, http.Client? client})
+    : _client = client ?? http.Client();
 
   /// Contoh:
   /// - Android Emulator: http://10.0.2.2:8000/api
@@ -54,10 +52,10 @@ class RestBackend {
   }
 
   Map<String, String> _headers({bool auth = true}) => {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        if (auth && _token != null) 'Authorization': 'Bearer $_token',
-      };
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    if (auth && _token != null) 'Authorization': 'Bearer $_token',
+  };
 
   Uri _uri(String path) {
     final cleanBase = baseUrl.endsWith('/')
@@ -102,7 +100,8 @@ class RestBackend {
       return body;
     }
 
-    final message = (body['message'] as String?) ??
+    final message =
+        (body['message'] as String?) ??
         switch (response.statusCode) {
           401 => 'Sesi berakhir. Silakan masuk kembali.',
           403 => 'Anda tidak memiliki izin untuk aksi ini.',
@@ -132,7 +131,9 @@ class RestBackend {
       final token = data['token'] as String?;
       final userJson = data['user'] as Map<String, dynamic>?;
       if (token == null || userJson == null) {
-        throw const RestApiException('Respons login dari server tidak lengkap.');
+        throw const RestApiException(
+          'Respons login dari server tidak lengkap.',
+        );
       }
 
       final user = AppUser.fromJson(userJson);
@@ -220,8 +221,17 @@ class RestBackend {
   }
 
   // ---------------------------------------------------------------------------
-  // Officers & Reports CRUD
+  // Areas, officers & reports CRUD
   // ---------------------------------------------------------------------------
+
+  Future<List<Area>> fetchAreas() {
+    return _guardRequest(() async {
+      final res = await _client.get(_uri('/areas'), headers: _headers());
+      final data = _decodeResponse(res);
+      final list = (data['data'] as List?) ?? [];
+      return list.map((e) => Area.fromJson(e as Map<String, dynamic>)).toList();
+    });
+  }
 
   Future<List<AppUser>> fetchUsers() {
     return _guardRequest(() async {
@@ -279,6 +289,11 @@ class RestBackend {
         headers: _headers(),
         body: jsonEncode({
           'locationText': input.location.address.trim(),
+          'areaId': input.areaId,
+          'city': input.city,
+          'district': input.district,
+          'street': input.street,
+          'landmark': input.landmark,
           'latitude': input.location.latitude,
           'longitude': input.location.longitude,
           'category': input.category,
@@ -348,10 +363,7 @@ class RestBackend {
       final res = await _client.patch(
         _uri('/reports/$reportId/complete'),
         headers: _headers(),
-        body: jsonEncode({
-          'note': note.trim(),
-          'proofPhotoPath': proofPath,
-        }),
+        body: jsonEncode({'note': note.trim(), 'proofPhotoPath': proofPath}),
       );
       final data = _decodeResponse(res);
       return Report.fromJson((data['data'] ?? data) as Map<String, dynamic>);

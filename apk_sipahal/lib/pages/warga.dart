@@ -91,86 +91,86 @@ class WargaMapPage extends StatelessWidget {
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.10),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          const AppLogo(size: 38, light: false),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Peta titik sampah',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.navy,
+                  padding: const EdgeInsets.all(14),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.10),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            const AppLogo(size: 38, light: false),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Peta titik sampah',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  '${reports.length} laporan · $active masih aktif',
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    color: AppColors.muted,
+                                  Text(
+                                    '${reports.length} laporan · $active masih aktif',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppColors.muted,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.pale,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              '$mine milikmu',
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
+                                ],
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final status in ReportStatus.values) ...[
-                              StatusBadge(status, compact: true),
-                              const SizedBox(width: 6),
-                            ],
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.pale,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '$mine milikmu',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.navy,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final status in ReportStatus.values) ...[
+                                StatusBadge(status, compact: true),
+                                const SizedBox(width: 6),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               ),
             ),
             Positioned(
@@ -312,11 +312,11 @@ class _MyReportsPageState extends State<MyReportsPage> {
                       actionLabel: _filter == null ? 'Buat laporan' : null,
                       onAction: _filter == null
                           ? () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const CreateReportPage(),
-                                ),
-                              )
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const CreateReportPage(),
+                              ),
+                            )
                           : null,
                     )
                   : ListView(
@@ -388,6 +388,28 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+class _LocationField extends StatelessWidget {
+  const _LocationField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextField(
+      controller: controller,
+      textCapitalization: TextCapitalization.words,
+      decoration: InputDecoration(labelText: label, hintText: hint),
+    ),
+  );
+}
+
 class CreateReportPage extends StatefulWidget {
   const CreateReportPage({super.key});
 
@@ -397,11 +419,15 @@ class CreateReportPage extends StatefulWidget {
 
 class _CreateReportPageState extends State<CreateReportPage> {
   final _description = TextEditingController();
+  final _city = TextEditingController();
+  final _district = TextEditingController();
+  final _street = TextEditingController();
   final _address = TextEditingController();
   final _reportService = ReportService();
   final _picker = ImagePicker();
 
   String _category = reportCategories.first;
+  String? _selectedAreaId;
   LocationData? _location;
   Uint8List? _photo;
   bool _locating = false;
@@ -409,8 +435,71 @@ class _CreateReportPageState extends State<CreateReportPage> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    if (AppStore.instance.areas.isEmpty) {
+      AppStore.instance.refresh();
+    }
+  }
+
+  void _selectArea(Area? area) {
+    setState(() {
+      _selectedAreaId = area?.id;
+      _error = null;
+      if (area != null) {
+        final areaCity = area.city?.trim() ?? '';
+        final areaDistrict = (area.district ?? area.name).trim();
+        if (areaCity.isNotEmpty) {
+          _city.text = areaCity;
+        }
+        if (areaDistrict.isNotEmpty) {
+          _district.text = areaDistrict;
+        }
+      }
+    });
+  }
+
+  String? _resolveAreaId(String city, String district) {
+    final areas = AppStore.instance.areas;
+    if (areas.isEmpty) return _selectedAreaId;
+
+    final districtLower = district.trim().toLowerCase();
+    final cityLower = city.trim().toLowerCase();
+
+    for (final area in areas) {
+      final areaDistrict = (area.district ?? area.name).trim().toLowerCase();
+      final areaName = area.name.trim().toLowerCase();
+      final areaCity = (area.city ?? '').trim().toLowerCase();
+      final districtMatch =
+          areaDistrict == districtLower || areaName == districtLower;
+      final cityMatch =
+          cityLower.isEmpty || areaCity.isEmpty || areaCity == cityLower;
+      if (districtMatch && cityMatch) {
+        return area.id;
+      }
+    }
+
+    for (final area in areas) {
+      final areaDistrict = (area.district ?? area.name).trim().toLowerCase();
+      final areaCity = (area.city ?? '').trim().toLowerCase();
+      final cityMatch =
+          cityLower.isEmpty || areaCity.isEmpty || areaCity == cityLower;
+      if (areaDistrict.isNotEmpty &&
+          districtLower.contains(areaDistrict) &&
+          cityMatch) {
+        return area.id;
+      }
+    }
+
+    return null;
+  }
+
+  @override
   void dispose() {
     _description.dispose();
+    _city.dispose();
+    _district.dispose();
+    _street.dispose();
     _address.dispose();
     super.dispose();
   }
@@ -530,19 +619,34 @@ class _CreateReportPageState extends State<CreateReportPage> {
     FocusScope.of(context).unfocus();
     final user = AppStore.instance.currentUser;
     final description = _description.text.trim();
+    final city = _city.text.trim();
+    final district = _district.text.trim();
+    final street = _street.text.trim();
     final address = _address.text.trim();
 
     if (_location == null) {
-      setState(() => _error =
-          'Lokasi wajib diisi. Ambil GPS atau pilih titik di peta.');
+      setState(
+        () =>
+            _error = 'Lokasi wajib diisi. Ambil GPS atau pilih titik di peta.',
+      );
       return;
     }
-    if (address.isEmpty) {
-      setState(() => _error = 'Alamat/patokan lokasi wajib diisi.');
+    if (city.isEmpty || district.isEmpty || street.isEmpty || address.isEmpty) {
+      setState(
+        () =>
+            _error = 'Kota, kecamatan, jalan, dan patokan lokasi wajib diisi.',
+      );
       return;
     }
     if (description.length < 10) {
       setState(() => _error = 'Deskripsi minimal 10 karakter.');
+      return;
+    }
+    final resolvedAreaId = _resolveAreaId(city, district);
+    if (AppStore.instance.areas.isNotEmpty && resolvedAreaId == null) {
+      setState(
+        () => _error = 'Wilayah/kecamatan belum terdaftar. Pilih wilayah dari daftar area agar laporan masuk ke admin setempat.',
+      );
       return;
     }
     if (user == null) return;
@@ -569,6 +673,11 @@ class _CreateReportPageState extends State<CreateReportPage> {
             latitude: _location!.latitude,
             longitude: _location!.longitude,
           ),
+          areaId: resolvedAreaId,
+          city: city,
+          district: district,
+          street: street,
+          landmark: address,
           category: _category,
           description: description,
           photoData: photoData,
@@ -684,11 +793,64 @@ class _CreateReportPageState extends State<CreateReportPage> {
             maxLines: 5,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
-              hintText:
-                  'Contoh: sampah menumpuk di pinggir jalan sejak 3 hari lalu dan mulai berbau.',
+              hintText: 'Contoh: sampah menumpuk di pinggir jalan sejak 3 hari lalu dan mulai berbau.',
             ),
           ),
-          const SectionTitle('Lokasi'),
+          const SectionTitle('Lokasi akurat'),
+          ListenableBuilder(
+            listenable: AppStore.instance,
+            builder: (context, _) {
+              final areas = AppStore.instance.areas;
+              if (areas.isEmpty) return const SizedBox.shrink();
+              final currentValue = areas.any((a) => a.id == _selectedAreaId)
+                  ? _selectedAreaId
+                  : null;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: DropdownButtonFormField<String>(
+                  initialValue: currentValue,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Pilih wilayah / area',
+                    hintText: 'Pilih kecamatan terdaftar',
+                    prefixIcon: Icon(Icons.map_outlined, size: 19),
+                  ),
+                  items: [
+                    for (final area in areas)
+                      DropdownMenuItem(
+                        value: area.id,
+                        child: Text(
+                          area.displayLabel,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    final selected = areas
+                        .where((a) => a.id == value)
+                        .firstOrNull;
+                    _selectArea(selected);
+                  },
+                ),
+              );
+            },
+          ),
+          _LocationField(
+            controller: _city,
+            label: 'Kota',
+            hint: 'Contoh: Tanjungpinang',
+          ),
+          _LocationField(
+            controller: _district,
+            label: 'Kecamatan',
+            hint: 'Contoh: Bukit Bestari',
+          ),
+          _LocationField(
+            controller: _street,
+            label: 'Nama jalan',
+            hint: 'Contoh: Jalan Merdeka',
+          ),
+          const SizedBox(height: 4),
           CardBox(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

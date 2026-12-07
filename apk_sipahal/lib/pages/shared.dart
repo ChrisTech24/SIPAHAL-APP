@@ -132,7 +132,7 @@ class NotificationsPage extends StatelessWidget {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          item.report.locationText,
+                                          item.report.fullLocationSummary,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
@@ -173,6 +173,7 @@ class ProfilePage extends StatelessWidget {
     final finished = myReports
         .where((r) => r.status == ReportStatus.selesai)
         .length;
+    final areaName = store.areaLabel(user.areaId);
 
     return Material(
       color: AppColors.bg,
@@ -283,6 +284,12 @@ class ProfilePage extends StatelessWidget {
                         value: user.phone.isEmpty ? '-' : user.phone,
                         icon: Icons.phone_outlined,
                       ),
+                      if (areaName != null)
+                        InfoRow(
+                          label: 'Area',
+                          value: areaName,
+                          icon: Icons.map_outlined,
+                        ),
                       InfoRow(
                         label: 'Bergabung',
                         value: formatDate(user.createdAt),
