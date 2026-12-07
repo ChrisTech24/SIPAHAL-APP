@@ -335,4 +335,28 @@ class AreaAuthorizationTest extends TestCase
         $photoUrl = (string) $response->json('data.photoData');
         $this->assertStringEndsWith('/api/reports/photos/sample.jpg', $photoUrl);
     }
+
+    public function test_areas_is_public_and_admin_can_login_by_area_with_manual_password(): void
+    {
+        $this->getJson('/api/areas')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $this->postJson('/api/auth/login', [
+            'areaId' => 'area-a',
+            'role' => 'admin',
+            'password' => 'wrong-password',
+        ])->assertUnauthorized();
+
+        $this->postJson('/api/auth/login', [
+            'areaId' => 'area-a',
+            'role' => 'admin',
+            'password' => 'secret123',
+        ])
+            ->assertOk()
+            ->assertJsonPath('user.uid', $this->adminA->id)
+            ->assertJsonPath('user.areaId', 'area-a')
+            ->assertJsonPath('user.role', 'admin')
+            ->assertJsonStructure(['token', 'user']);
+    }
 }

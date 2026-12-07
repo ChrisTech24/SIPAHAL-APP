@@ -290,7 +290,10 @@ class ReportPhoto extends StatelessWidget {
       );
     }
     try {
-      final bytes = base64Decode(data);
+      final raw = data.contains(';base64,')
+          ? data.split(';base64,').last
+          : data;
+      final bytes = base64Decode(raw);
       return Image.memory(
         bytes,
         height: height,

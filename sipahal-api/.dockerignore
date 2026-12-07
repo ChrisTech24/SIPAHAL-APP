@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.git
+.phpunit.result.cache
+vendor/
+node_modules/
+sipahal_db
+database/*.sqlite*
+storage/logs/*.log
+storage/app/public/reports/*
+tests/

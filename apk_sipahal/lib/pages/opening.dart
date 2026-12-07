@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../data/app_store.dart';
 import '../models/models.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
@@ -336,11 +337,40 @@ class _LoginPageState extends State<LoginPage> {
   String? _error;
   bool _loading = false;
   bool _obscure = true;
+  bool _useAreaPicker = true;
+  bool _loadingAreas = false;
+  String? _selectedAreaId;
 
   DemoAccount get _demo => demoAccounts.firstWhere(
     (a) => a.role == widget.role,
     orElse: () => demoAccounts.first,
   );
+
+  bool get _showAdminAreaMode =>
+      widget.role == Role.admin &&
+      _useAreaPicker &&
+      AppStore.instance.areas.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.role == Role.admin) {
+      _loadAreas();
+    }
+  }
+
+  Future<void> _loadAreas() async {
+    setState(() => _loadingAreas = true);
+    await AppStore.instance.loadPublicAreas();
+    if (!mounted) return;
+    setState(() {
+      _loadingAreas = false;
+      final areas = AppStore.instance.areas;
+      if (_selectedAreaId == null && areas.isNotEmpty) {
+        _selectedAreaId = areas.first.id;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -351,18 +381,35 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    final email = _email.text.trim();
     final password = _password.text;
-    if (email.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Email dan kata sandi wajib diisi.');
-      return;
+    if (_showAdminAreaMode) {
+      if (_selectedAreaId == null || _selectedAreaId!.isEmpty) {
+        setState(() => _error = 'Pilih wilayah kelola admin terlebih dahulu.');
+        return;
+      }
+      if (password.isEmpty) {
+        setState(() => _error = 'Kata sandi wajib diisi.');
+        return;
+      }
+    } else {
+      final email = _email.text.trim();
+      if (email.isEmpty || password.isEmpty) {
+        setState(() => _error = 'Email dan kata sandi wajib diisi.');
+        return;
+      }
     }
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final user = await _auth.signIn(email, password);
+      final user = _showAdminAreaMode
+          ? await _auth.signInByArea(
+              _selectedAreaId!,
+              password,
+              role: Role.admin,
+            )
+          : await _auth.signIn(_email.text.trim(), password);
       if (!mounted) return;
       if (user != null && user.role != widget.role) {
         await _auth.signOut();
@@ -434,16 +481,89 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
+                  if (widget.role == Role.admin && _useAreaPicker) ...[
+                    ListenableBuilder(
+                      listenable: AppStore.instance,
+                      builder: (context, _) {
+                        final areas = AppStore.instance.areas;
+                        if (_loadingAreas && areas.isEmpty) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Memuat daftar wilayah admin...',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        if (areas.isEmpty) {
+                          return TextField(
+                            controller: _email,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: TextInputAction.next,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'Email',
+                              prefixIcon: Icon(
+                                Icons.mail_outline_rounded,
+                                size: 19,
+                              ),
+                            ),
+                          );
+                        }
+                        final selected =
+                            areas.any((a) => a.id == _selectedAreaId)
+                            ? _selectedAreaId
+                            : areas.first.id;
+                        return DropdownButtonFormField<String>(
+                          initialValue: selected,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Wilayah kelola admin',
+                            prefixIcon: Icon(Icons.map_outlined, size: 19),
+                          ),
+                          items: [
+                            for (final area in areas)
+                              DropdownMenuItem(
+                                value: area.id,
+                                child: Text(
+                                  area.displayLabel,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) => setState(() {
+                            _selectedAreaId = value;
+                            _error = null;
+                          }),
+                        );
+                      },
                     ),
-                  ),
+                  ] else
+                    TextField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        prefixIcon: Icon(Icons.mail_outline_rounded, size: 19),
+                      ),
+                    ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _password,
@@ -503,55 +623,75 @@ class _LoginPageState extends State<LoginPage> {
                     loading: _loading,
                     onPressed: _submit,
                   ),
-                  const SizedBox(height: 12),
-                  InkWell(
-                    onTap: () {
-                      _email.text = _demo.email;
-                      _password.text = _demo.password;
-                      setState(() => _error = null);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: AppColors.bg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.line),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.bolt_rounded,
-                            size: 18,
-                            color: AppColors.teal,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Isi akun demo (ketuk)',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.navy,
-                                  ),
-                                ),
-                                Text(
-                                  '${_demo.email} · ${_demo.password}',
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    color: AppColors.muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                  if (widget.role == Role.admin) ...[
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _useAreaPicker = !_useAreaPicker;
+                          _error = null;
+                        });
+                        if (_useAreaPicker && AppStore.instance.areas.isEmpty) {
+                          _loadAreas();
+                        }
+                      },
+                      child: Text(
+                        _useAreaPicker
+                            ? 'Atau masuk dengan email manual'
+                            : 'Pilih berdasarkan wilayah kelola',
                       ),
                     ),
-                  ),
+                  ] else ...[
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: () {
+                        _email.text = _demo.email;
+                        _password.text = _demo.password;
+                        setState(() => _error = null);
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: AppColors.bg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.line),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.bolt_rounded,
+                              size: 18,
+                              color: AppColors.teal,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Isi akun demo (ketuk)',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${_demo.email} · ${_demo.password}',
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   if (widget.role != Role.admin) ...[
                     const SizedBox(height: 6),
                     TextButton(

@@ -25,6 +25,12 @@ class AuthService {
   Future<AppUser?> signIn(String email, String password) =>
       _store.signIn(email, password);
 
+  Future<AppUser?> signInByArea(
+    String areaId,
+    String password, {
+    Role role = Role.admin,
+  }) => _store.signInByArea(areaId, password, role: role);
+
   Future<AppUser> register({
     required String name,
     required String email,
@@ -149,24 +155,23 @@ class LocationService {
   Future<LocationData> searchLocation(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
-      throw const LocationFailure('Ketik nama tempat atau alamat terlebih dahulu.');
+      throw const LocationFailure(
+        'Ketik nama tempat atau alamat terlebih dahulu.',
+      );
     }
 
-    final searchQuery = trimmed.toLowerCase().contains('tanjungpinang') ||
+    final searchQuery =
+        trimmed.toLowerCase().contains('tanjungpinang') ||
             trimmed.toLowerCase().contains('kepri') ||
             trimmed.toLowerCase().contains('indonesia')
         ? trimmed
         : '$trimmed Tanjungpinang';
 
-    final uri = Uri.https(
-      'nominatim.openstreetmap.org',
-      '/search',
-      {
-        'q': searchQuery,
-        'format': 'json',
-        'limit': '1',
-      },
-    );
+    final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+      'q': searchQuery,
+      'format': 'json',
+      'limit': '1',
+    });
 
     final response = await http.get(
       uri,

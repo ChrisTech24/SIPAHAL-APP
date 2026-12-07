@@ -10,6 +10,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
 });
 
+Route::get('/areas', [AreaController::class, 'index']);
 Route::get('/reports/photos/{filename}', [ReportController::class, 'photo'])
     ->where('filename', '[A-Za-z0-9._-]+');
 
@@ -17,7 +18,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/officers', [AuthController::class, 'officers']);
-    Route::get('/areas', [AreaController::class, 'index']);
 
     Route::get('/reports', [ReportController::class, 'index']);
     Route::post('/reports', [ReportController::class, 'store']);

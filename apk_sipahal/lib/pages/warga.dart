@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import '../core/theme.dart';
 import '../data/app_store.dart';
 import '../models/models.dart';
+import '../services/notification_service.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
 import '../widgets/map_widgets.dart';
@@ -23,6 +25,68 @@ class WargaShell extends StatefulWidget {
 
 class _WargaShellState extends State<WargaShell> {
   int _index = 0;
+  Timer? _refreshTimer;
+  Map<String, ReportStatus> _knownStatuses = <String, ReportStatus>{};
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _knownStatuses = _snapshotStatuses();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _pollUpdates(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Map<String, ReportStatus> _snapshotStatuses() {
+    final user = AppStore.instance.currentUser;
+    if (user == null) return <String, ReportStatus>{};
+    return <String, ReportStatus>{
+      for (final r in AppStore.instance.reportsFor(user)) r.id: r.status,
+    };
+  }
+
+  Future<void> _pollUpdates() async {
+    if (_refreshing || !mounted) return;
+    final user = AppStore.instance.currentUser;
+    if (user == null) return;
+
+    _refreshing = true;
+    final previous = Map<String, ReportStatus>.from(_knownStatuses);
+    try {
+      await AppStore.instance.refresh();
+      if (!mounted) return;
+
+      final currentReports = AppStore.instance.reportsFor(user);
+      final alerts = detectWargaNotifications(previous, currentReports);
+      _knownStatuses = _snapshotStatuses();
+
+      for (final alert in alerts) {
+        await NotificationService.instance.show(
+          title: alert.title,
+          body: alert.body,
+        );
+      }
+
+      if (alerts.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(alerts.first.body),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      _refreshing = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -523,6 +523,22 @@ class ReportController extends Controller
     {
         if ($request->hasFile('photo')) {
             $file = $request->file('photo');
+            if (strtolower((string) env('PHOTO_STORAGE_MODE', 'file')) === 'database') {
+                $mime = $file->getMimeType() ?: 'image/jpeg';
+                $encoded = base64_encode((string) file_get_contents($file->getRealPath()));
+                $dataUri = "data:{$mime};base64,{$encoded}";
+
+                return response()->json([
+                    'message' => 'Foto berhasil diunggah',
+                    'path' => null,
+                    'url' => $dataUri,
+                    'data' => [
+                        'path' => null,
+                        'url' => $dataUri,
+                    ],
+                ], 201);
+            }
+
             $path = $file->store('reports', 'public');
             $url = $request->getSchemeAndHttpHost() . '/api/reports/photos/' . basename($path);
 

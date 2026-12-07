@@ -30,7 +30,7 @@ class RestBackend {
   final http.Client _client;
 
   static const _tokenKey = 'sipahal_auth_token_v1';
-  static const _timeout = Duration(seconds: 15);
+  static const _timeout = Duration(seconds: 60);
 
   String? _token;
   String? get token => _token;
@@ -149,6 +149,44 @@ class RestBackend {
     });
   }
 
+  Future<AppUser> signInByArea(
+    String areaId,
+    String password, {
+    String role = 'admin',
+  }) {
+    return _guardRequest(() async {
+      final res = await _client.post(
+        _uri('/auth/login'),
+        headers: _headers(auth: false),
+        body: jsonEncode({
+          'areaId': areaId.trim(),
+          'role': role,
+          'password': password,
+        }),
+      );
+
+      final data = _decodeResponse(res);
+      final token = data['token'] as String?;
+      final userJson = data['user'] as Map<String, dynamic>?;
+      if (token == null || userJson == null) {
+        throw const RestApiException(
+          'Respons login dari server tidak lengkap.',
+        );
+      }
+
+      final user = AppUser.fromJson(userJson);
+      if (!user.isActive) {
+        throw const RestApiException(
+          'Akun ini sedang dinonaktifkan oleh admin.',
+          statusCode: 403,
+        );
+      }
+
+      await _saveToken(token);
+      return user;
+    });
+  }
+
   Future<AppUser> register({
     required String name,
     required String email,
@@ -226,7 +264,10 @@ class RestBackend {
 
   Future<List<Area>> fetchAreas() {
     return _guardRequest(() async {
-      final res = await _client.get(_uri('/areas'), headers: _headers());
+      final res = await _client.get(
+        _uri('/areas'),
+        headers: _headers(auth: hasToken),
+      );
       final data = _decodeResponse(res);
       final list = (data['data'] as List?) ?? [];
       return list.map((e) => Area.fromJson(e as Map<String, dynamic>)).toList();

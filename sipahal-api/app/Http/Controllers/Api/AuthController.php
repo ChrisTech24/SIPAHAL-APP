@@ -14,13 +14,35 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['nullable', 'email', 'required_without_all:areaId,area_id'],
+            'areaId' => ['nullable', 'string'],
+            'area_id' => ['nullable', 'string'],
+            'role' => ['nullable', 'string'],
             'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('email', strtolower(trim($request->email)))->first();
+        $areaId = trim((string) ($request->input('areaId') ?? $request->input('area_id') ?? ''));
+        $email = strtolower(trim((string) ($request->input('email') ?? '')));
+
+        if ($email !== '') {
+            $user = User::where('email', $email)->first();
+        } elseif ($areaId !== '') {
+            $role = strtolower(trim((string) ($request->input('role') ?? 'admin')));
+            $user = User::where('role', $role)
+                ->where('area_id', $areaId)
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->first();
+        } else {
+            $user = null;
+        }
+
         if (!$user || !Hash::check($request->password, $user->password)) {
-            return response()->json(['message' => 'Email atau kata sandi salah.'], 401);
+            return response()->json([
+                'message' => $areaId !== '' && $email === ''
+                    ? 'Kata sandi salah atau admin untuk wilayah tersebut belum terdaftar.'
+                    : 'Email atau kata sandi salah.',
+            ], 401);
         }
 
         if (!($user->is_active ?? true)) {

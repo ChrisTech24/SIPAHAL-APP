@@ -4,10 +4,12 @@ import 'core/theme.dart';
 import 'data/app_store.dart';
 import 'pages/home_router.dart';
 import 'pages/opening.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await AppStore.instance.init();
+  await NotificationService.instance.init();
   runApp(const SipahalApp());
 }
 

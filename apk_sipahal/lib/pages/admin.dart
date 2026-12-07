@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../data/app_store.dart';
 import '../models/models.dart';
+import '../services/notification_service.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
 import '../widgets/map_widgets.dart';
@@ -74,15 +75,16 @@ class _AdminShellState extends State<AdminShell> {
       _knownReportCount = currentCount;
 
       if (newReports > 0) {
+        final message = newReports == 1
+            ? 'Laporan baru masuk.'
+            : '$newReports laporan baru masuk.';
+        await NotificationService.instance.show(
+          title: 'Laporan Baru Masuk',
+          body: message,
+        );
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              newReports == 1
-                  ? 'Laporan baru masuk.'
-                  : '$newReports laporan baru masuk.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
+          SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
         );
       }
     } finally {

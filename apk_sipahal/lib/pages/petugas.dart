@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/theme.dart';
 import '../data/app_store.dart';
 import '../models/models.dart';
+import '../services/notification_service.dart';
 import '../services/services.dart';
 import '../widgets/common.dart';
 import 'report_detail.dart';
@@ -20,6 +22,66 @@ class PetugasShell extends StatefulWidget {
 
 class _PetugasShellState extends State<PetugasShell> {
   int _index = 0;
+  Timer? _refreshTimer;
+  Set<String> _knownTaskIds = <String>{};
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _knownTaskIds = _snapshotTaskIds();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _pollTasks(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Set<String> _snapshotTaskIds() {
+    final user = AppStore.instance.currentUser;
+    if (user == null) return <String>{};
+    return AppStore.instance.reportsFor(user).map((r) => r.id).toSet();
+  }
+
+  Future<void> _pollTasks() async {
+    if (_refreshing || !mounted) return;
+    final user = AppStore.instance.currentUser;
+    if (user == null) return;
+
+    _refreshing = true;
+    final previous = Set<String>.from(_knownTaskIds);
+    try {
+      await AppStore.instance.refresh();
+      if (!mounted) return;
+
+      final currentTasks = AppStore.instance.reportsFor(user);
+      final alerts = detectPetugasNotifications(previous, currentTasks);
+      _knownTaskIds = _snapshotTaskIds();
+
+      for (final alert in alerts) {
+        await NotificationService.instance.show(
+          title: alert.title,
+          body: alert.body,
+        );
+      }
+
+      if (alerts.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(alerts.first.body),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      _refreshing = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

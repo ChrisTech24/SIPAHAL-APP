@@ -1,10 +1,57 @@
 import 'package:apk_sipahal/core/utils.dart';
 import 'package:apk_sipahal/models/models.dart';
+import 'package:apk_sipahal/services/notification_service.dart';
 import 'package:apk_sipahal/widgets/common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'detectWargaNotifications and detectPetugasNotifications build alerts',
+    () {
+      final now = DateTime(2026, 12, 7, 22);
+      final working = Report(
+        id: 'rep-1',
+        displayId: 'SPH-1001',
+        reporterId: 'u-warga',
+        reporterName: 'Ayu',
+        locationText: 'Dekat bundaran',
+        street: 'Jalan Dompak',
+        district: 'Bukit Bestari',
+        city: 'Tanjungpinang',
+        latitude: 0.91,
+        longitude: 104.45,
+        category: 'Sampah rumah tangga',
+        description: 'Tumpukan sampah.',
+        status: ReportStatus.dikerjakan,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final done = working.copyWith(status: ReportStatus.selesai);
+      final assigned = working.copyWith(status: ReportStatus.ditugaskan);
+
+      final wargaWorking = detectWargaNotifications(
+        {'rep-1': ReportStatus.ditugaskan},
+        [working],
+      );
+      expect(wargaWorking.length, 1);
+      expect(wargaWorking.first.title, 'Sedang Dikerjakan');
+
+      final wargaDone = detectWargaNotifications(
+        {'rep-1': ReportStatus.dikerjakan},
+        [done],
+      );
+      expect(wargaDone.length, 1);
+      expect(wargaDone.first.title, 'Laporan Selesai');
+
+      final petugasNew = detectPetugasNotifications(const <String>{}, [
+        assigned,
+      ]);
+      expect(petugasNew.length, 1);
+      expect(petugasNew.first.title, 'Penugasan Baru Masuk');
+    },
+  );
+
   test('formatDateTime converts UTC timestamps to local time', () {
     final utcTime = DateTime.utc(2026, 12, 6, 16, 40);
     final localTime = utcTime.toLocal();

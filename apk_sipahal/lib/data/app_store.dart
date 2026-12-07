@@ -91,6 +91,25 @@ class AppStore extends ChangeNotifier {
     return id;
   }
 
+  Future<List<Area>> loadPublicAreas() async {
+    final api = _api;
+    if (api != null) {
+      try {
+        final remoteAreas = await api.fetchAreas();
+        if (remoteAreas.isNotEmpty) {
+          _areas
+            ..clear()
+            ..addAll(remoteAreas);
+          await _save();
+          notifyListeners();
+        }
+      } catch (error) {
+        debugPrint('Gagal memuat daftar area publik: $error');
+      }
+    }
+    return areas;
+  }
+
   Future<void> refresh() async {
     final api = _api;
     if (api != null && api.hasToken) {
@@ -184,6 +203,17 @@ class AppStore extends ChangeNotifier {
           _replaceOfficers(remoteOfficers);
         } catch (error) {
           debugPrint('Gagal memuat petugas saat init: $error');
+        }
+      } else {
+        try {
+          final remoteAreas = await api.fetchAreas();
+          if (remoteAreas.isNotEmpty) {
+            _areas
+              ..clear()
+              ..addAll(remoteAreas);
+          }
+        } catch (error) {
+          debugPrint('Gagal memuat area publik saat init: $error');
         }
       }
       _api = api;
@@ -368,6 +398,66 @@ class AppStore extends ChangeNotifier {
       throw Exception(
         'Email belum terdaftar. Daftar dulu atau pakai akun demo.',
       );
+    }
+    if (found.password.isNotEmpty && found.password != password) {
+      throw Exception('Kata sandi salah. Periksa kembali.');
+    }
+    if (!found.isActive) {
+      throw Exception('Akun ini sedang dinonaktifkan oleh admin.');
+    }
+    _currentUser = found;
+    await _save();
+    notifyListeners();
+    return found;
+  }
+
+  Future<AppUser> signInByArea(
+    String areaId,
+    String password, {
+    Role role = Role.admin,
+  }) async {
+    final api = _api;
+    if (api != null) {
+      final user = await api.signInByArea(areaId, password, role: role.id);
+      _currentUser = user;
+      _upsertUser(user);
+      try {
+        final remoteAreas = await api.fetchAreas();
+        _areas
+          ..clear()
+          ..addAll(remoteAreas);
+      } catch (error) {
+        debugPrint('Gagal memuat area setelah login wilayah: $error');
+      }
+      try {
+        final remoteReports = await api.fetchReports();
+        _reports
+          ..clear()
+          ..addAll(remoteReports);
+        _syncCounterFromReports();
+      } catch (error) {
+        debugPrint('Gagal memuat laporan setelah login wilayah: $error');
+      }
+      try {
+        final remoteOfficers = await api.fetchUsers();
+        _replaceOfficers(remoteOfficers);
+      } catch (error) {
+        debugPrint('Gagal memuat daftar petugas setelah login wilayah: $error');
+      }
+      await _save();
+      notifyListeners();
+      return user;
+    }
+
+    AppUser? found;
+    for (final u in _users) {
+      if (u.role == role && u.areaId == areaId) {
+        found = u;
+        break;
+      }
+    }
+    if (found == null) {
+      throw Exception('Admin untuk wilayah tersebut belum terdaftar.');
     }
     if (found.password.isNotEmpty && found.password != password) {
       throw Exception('Kata sandi salah. Periksa kembali.');
