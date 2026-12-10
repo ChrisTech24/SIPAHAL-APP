@@ -51,7 +51,7 @@ class _AdminShellState extends State<AdminShell> {
     super.initState();
     _knownReportCount = AppStore.instance.reports.length;
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 5),
+      const Duration(seconds: 3),
       (_) => _refreshReports(),
     );
   }

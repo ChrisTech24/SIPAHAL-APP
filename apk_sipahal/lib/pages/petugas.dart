@@ -31,7 +31,7 @@ class _PetugasShellState extends State<PetugasShell> {
     super.initState();
     _knownTaskIds = _snapshotTaskIds();
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 8),
+      const Duration(seconds: 3),
       (_) => _pollTasks(),
     );
   }

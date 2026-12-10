@@ -15,7 +15,7 @@ if (file("google-services.json").exists()) {
 
 android {
     namespace = "com.example.apk_sipahal"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = "28.2.13676358"
 
     compileOptions {

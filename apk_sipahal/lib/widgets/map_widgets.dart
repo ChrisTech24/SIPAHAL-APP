@@ -10,7 +10,8 @@ import 'common.dart';
 const _tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const _userAgent = 'com.example.apk_sipahal';
 
-const _mapInteractiveFlags = InteractiveFlag.drag |
+const _mapInteractiveFlags =
+    InteractiveFlag.drag |
     InteractiveFlag.pinchZoom |
     InteractiveFlag.doubleTapZoom |
     InteractiveFlag.scrollWheelZoom;
@@ -100,9 +101,7 @@ class _ReportMapState extends State<ReportMap> {
           const RichAttributionWidget(
             alignment: AttributionAlignment.bottomLeft,
             showFlutterMapAttribution: false,
-            attributions: [
-              TextSourceAttribution('OpenStreetMap contributors'),
-            ],
+            attributions: [TextSourceAttribution('OpenStreetMap contributors')],
           ),
         if (widget.interactive)
           Positioned(
@@ -111,10 +110,7 @@ class _ReportMapState extends State<ReportMap> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _MapButton(
-                  icon: Icons.add_rounded,
-                  onTap: () => _zoomBy(1),
-                ),
+                _MapButton(icon: Icons.add_rounded, onTap: () => _zoomBy(1)),
                 const SizedBox(height: 8),
                 _MapButton(
                   icon: Icons.remove_rounded,
@@ -313,14 +309,11 @@ class _MapPickerPageState extends State<MapPickerPage> {
           ),
           Positioned(
             right: 12,
-            bottom: 168,
+            bottom: 220,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _MapButton(
-                  icon: Icons.add_rounded,
-                  onTap: () => _zoomBy(1),
-                ),
+                _MapButton(icon: Icons.add_rounded, onTap: () => _zoomBy(1)),
                 const SizedBox(height: 8),
                 _MapButton(
                   icon: Icons.remove_rounded,
@@ -329,112 +322,120 @@ class _MapPickerPageState extends State<MapPickerPage> {
               ],
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Material(
-                    color: Colors.white,
-                    shape: const CircleBorder(),
-                    elevation: 2,
-                    child: IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          Positioned(
+            top: 8,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Material(
+                      color: Colors.white,
+                      shape: const CircleBorder(),
+                      elevation: 2,
+                      child: IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 10,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 10,
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          widget.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                            fontSize: 14,
                           ),
-                        ],
+                        ),
                       ),
-                      child: Text(
-                        widget.title,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.12),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _picked == null
+                            ? 'Ketuk peta untuk menandai titik sampah'
+                            : 'Titik dipilih',
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           color: AppColors.navy,
                           fontSize: 14,
                         ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.12),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _picked == null
-                          ? 'Ketuk peta untuk menandai titik sampah'
-                          : 'Titik dipilih',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _picked == null
-                          ? 'Atau pakai lokasi GPS kamu sekarang.'
-                          : '${_picked!.latitude.toStringAsFixed(6)}, ${_picked!.longitude.toStringAsFixed(6)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: PrimaryButton(
-                            label: 'Lokasi GPS',
-                            icon: Icons.gps_fixed_rounded,
-                            outlined: true,
-                            loading: _locating,
-                            onPressed: _useGps,
-                          ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _picked == null
+                            ? 'Atau pakai lokasi GPS kamu sekarang.'
+                            : '${_picked!.latitude.toStringAsFixed(6)}, ${_picked!.longitude.toStringAsFixed(6)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: PrimaryButton(
-                            label: 'Pakai titik',
-                            icon: Icons.check_rounded,
-                            onPressed: _picked == null
-                                ? null
-                                : () => Navigator.pop(
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: PrimaryButton(
+                              label: 'Lokasi GPS',
+                              icon: Icons.gps_fixed_rounded,
+                              outlined: true,
+                              loading: _locating,
+                              onPressed: _useGps,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: PrimaryButton(
+                              label: 'Pakai titik',
+                              icon: Icons.check_rounded,
+                              onPressed: _picked == null
+                                  ? null
+                                  : () => Navigator.pop(
                                       context,
                                       LocationData(
                                         address: '',
@@ -442,11 +443,12 @@ class _MapPickerPageState extends State<MapPickerPage> {
                                         longitude: _picked!.longitude,
                                       ),
                                     ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -556,20 +558,14 @@ class LocationPreview extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.place_rounded,
-              size: 17,
-              color: AppColors.teal,
-            ),
+            const Icon(Icons.place_rounded, size: 17, color: AppColors.teal),
             const SizedBox(width: 6),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    location.address.isEmpty
-                        ? 'Titik peta'
-                        : location.address,
+                    location.address.isEmpty ? 'Titik peta' : location.address,
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,

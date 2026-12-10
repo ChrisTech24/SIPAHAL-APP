@@ -54,6 +54,7 @@ class RestBackend {
   Map<String, String> _headers({bool auth = true}) => {
     'Accept': 'application/json',
     'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true',
     if (auth && _token != null) 'Authorization': 'Bearer $_token',
   };
 

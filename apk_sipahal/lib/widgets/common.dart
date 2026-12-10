@@ -16,29 +16,92 @@ class AppLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
+        borderRadius: BorderRadius.circular(size * 0.24),
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: light
-              ? const [AppColors.pale, AppColors.leaf]
-              : const [AppColors.teal, AppColors.navy],
+          colors: [AppColors.navyDeep, AppColors.navy, AppColors.teal],
+          stops: [0.0, 0.55, 1.0],
         ),
+        border: light
+            ? Border.all(
+                color: Colors.white.withValues(alpha: 0.22),
+                width: 1.5,
+              )
+            : null,
         boxShadow: [
           BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.18),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: AppColors.navy.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Icon(
-        Icons.location_on_rounded,
-        size: size * 0.5,
-        color: light ? AppColors.navy : Colors.white,
-      ),
+      child: CustomPaint(painter: _SipahalLogoPainter()),
     );
   }
+}
+
+class _SipahalLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 120.0;
+    canvas.save();
+    canvas.scale(s, s);
+
+    // Shadow beneath pin tip
+    final shadowPaint = Paint()
+      ..color = AppColors.navyDeep.withValues(alpha: 0.35);
+    canvas.drawOval(const Rect.fromLTWH(44, 93, 32, 8), shadowPaint);
+
+    // Pin body
+    final pinPath = Path()
+      ..moveTo(60, 22)
+      ..cubicTo(42.3, 22, 28, 36.3, 28, 54)
+      ..cubicTo(28, 74.5, 52.8, 94.6, 57.9, 98.5)
+      ..cubicTo(59.1, 99.5, 60.9, 99.5, 62.1, 98.5)
+      ..cubicTo(67.2, 94.6, 92, 74.5, 92, 54)
+      ..cubicTo(92, 36.3, 77.7, 22, 60, 22)
+      ..close();
+
+    final pinPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [AppColors.pale, AppColors.leaf],
+      ).createShader(const Rect.fromLTWH(28, 22, 64, 77));
+    canvas.drawPath(pinPath, pinPaint);
+
+    // Inner navy circle
+    final innerPaint = Paint()..color = AppColors.navy;
+    canvas.drawCircle(const Offset(60, 53), 18, innerPaint);
+
+    // Leaf inside pin
+    final leafPath = Path()
+      ..moveTo(51, 60)
+      ..cubicTo(51, 49, 61, 42, 70, 43)
+      ..cubicTo(70, 53, 63, 62, 53, 62)
+      ..cubicTo(52, 62, 51.4, 61.2, 51, 60)
+      ..close();
+    final leafPaint = Paint()..color = AppColors.pale;
+    canvas.drawPath(leafPath, leafPaint);
+
+    // Leaf vein
+    final veinPath = Path()
+      ..moveTo(52, 61)
+      ..quadraticBezierTo(59, 54, 67, 46);
+    final veinPaint = Paint()
+      ..color = AppColors.navy
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(veinPath, veinPaint);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class GradientScaffold extends StatelessWidget {

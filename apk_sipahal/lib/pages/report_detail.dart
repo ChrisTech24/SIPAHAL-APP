@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import '../core/theme.dart';
 import '../core/utils.dart';
@@ -144,6 +146,7 @@ class ReportDetailPage extends StatelessWidget {
                 data: report.photoData!,
                 height: 210,
                 width: double.infinity,
+                previewTitle: 'Foto laporan ${report.displayId}',
               ),
             ),
           ],
@@ -193,6 +196,7 @@ class ReportDetailPage extends StatelessWidget {
                 data: report.assignment!.proofPhotoPath!,
                 height: 210,
                 width: double.infinity,
+                previewTitle: 'Foto bukti ${report.displayId}',
               ),
             ),
           ],
@@ -255,60 +259,291 @@ class ReportDetailPage extends StatelessWidget {
   }
 }
 
-class ReportPhoto extends StatelessWidget {
+class ReportPhoto extends StatefulWidget {
   const ReportPhoto({
     super.key,
     required this.data,
     this.height = 180,
     this.width,
+    this.enablePreview = true,
+    this.previewTitle = 'Foto laporan',
   });
 
   final String data;
   final double height;
   final double? width;
+  final bool enablePreview;
+  final String previewTitle;
+
+  @override
+  State<ReportPhoto> createState() => _ReportPhotoState();
+}
+
+class _ReportPhotoState extends State<ReportPhoto> {
+  static final Map<String, Uint8List> _webCache = <String, Uint8List>{};
+  static const _headers = <String, String>{
+    'ngrok-skip-browser-warning': 'true',
+  };
+
+  Future<Uint8List?>? _webBytesFuture;
+
+  String get _normalizedUrl {
+    final raw = widget.data.trim();
+    if (raw.startsWith('http://') && raw.contains('.ngrok-free.')) {
+      return 'https://${raw.substring(7)}';
+    }
+    return raw;
+  }
+
+  bool get _isNetworkUrl {
+    final raw = _normalizedUrl;
+    return raw.startsWith('http://') || raw.startsWith('https://');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _prepareWebLoad();
+  }
+
+  @override
+  void didUpdateWidget(covariant ReportPhoto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data) {
+      _prepareWebLoad();
+    }
+  }
+
+  void _prepareWebLoad() {
+    if (!kIsWeb || !_isNetworkUrl) {
+      _webBytesFuture = null;
+      return;
+    }
+    final url = _normalizedUrl;
+    final cached = _webCache[url];
+    if (cached != null) {
+      _webBytesFuture = Future<Uint8List?>.value(cached);
+      return;
+    }
+    _webBytesFuture = _fetchWebBytes(url);
+  }
+
+  Future<Uint8List?> _fetchWebBytes(String url) async {
+    try {
+      final res = await http
+          .get(Uri.parse(url), headers: _headers)
+          .timeout(const Duration(seconds: 20));
+      if (res.statusCode >= 200 &&
+          res.statusCode < 300 &&
+          res.bodyBytes.isNotEmpty) {
+        _webCache[url] = res.bodyBytes;
+        return res.bodyBytes;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  void _openPreview(Widget fullImage) {
+    if (!widget.enablePreview) return;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.9),
+      useSafeArea: false,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Colors.transparent,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(dialogContext),
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: Center(child: fullImage),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.previewTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tutup',
+                        onPressed: () => Navigator.pop(dialogContext),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black.withValues(alpha: 0.5),
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.close_rounded, size: 22),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _wrapClickable({required Widget child, required Widget fullImage}) {
+    if (!widget.enablePreview) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openPreview(fullImage),
+      child: SizedBox(
+        height: widget.height,
+        width: widget.width ?? double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            child,
+            Positioned(
+              right: 10,
+              bottom: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.zoom_in_rounded, color: Colors.white, size: 14),
+                    SizedBox(width: 4),
+                    Text(
+                      'Perbesar',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Foto dari Firebase Storage berupa URL https; foto demo berupa base64.
-    if (data.startsWith('http://') || data.startsWith('https://')) {
-      return Image.network(
-        data,
-        height: height,
-        width: width,
-        fit: BoxFit.cover,
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return Container(
-            height: height,
-            width: width,
-            color: const Color(0xFFE8EFE2),
-            alignment: Alignment.center,
-            child: const CircularProgressIndicator(strokeWidth: 2.4),
-          );
-        },
-        errorBuilder: (_, _, _) => _placeholder(),
+    if (_isNetworkUrl) {
+      final url = _normalizedUrl;
+      if (kIsWeb) {
+        return FutureBuilder<Uint8List?>(
+          future: _webBytesFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return _loading();
+            }
+            final bytes = snapshot.data;
+            if (bytes == null || bytes.isEmpty) {
+              return _placeholder();
+            }
+            return _wrapClickable(
+              child: Image.memory(
+                bytes,
+                height: widget.height,
+                width: widget.width,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _placeholder(),
+              ),
+              fullImage: Image.memory(
+                bytes,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => _placeholder(),
+              ),
+            );
+          },
+        );
+      }
+      return _wrapClickable(
+        child: Image.network(
+          url,
+          headers: _headers,
+          height: widget.height,
+          width: widget.width,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return _loading();
+          },
+          errorBuilder: (_, _, _) => _placeholder(),
+        ),
+        fullImage: Image.network(
+          url,
+          headers: _headers,
+          fit: BoxFit.contain,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return const CircularProgressIndicator(color: Colors.white);
+          },
+          errorBuilder: (_, _, _) => _placeholder(),
+        ),
       );
     }
     try {
-      final raw = data.contains(';base64,')
-          ? data.split(';base64,').last
-          : data;
+      final raw = widget.data.contains(';base64,')
+          ? widget.data.split(';base64,').last
+          : widget.data;
       final bytes = base64Decode(raw);
-      return Image.memory(
-        bytes,
-        height: height,
-        width: width,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _placeholder(),
+      return _wrapClickable(
+        child: Image.memory(
+          bytes,
+          height: widget.height,
+          width: widget.width,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _placeholder(),
+        ),
+        fullImage: Image.memory(
+          bytes,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => _placeholder(),
+        ),
       );
     } catch (_) {
       return _placeholder();
     }
   }
 
+  Widget _loading() => Container(
+    height: widget.height,
+    width: widget.width,
+    color: const Color(0xFFE8EFE2),
+    alignment: Alignment.center,
+    child: const CircularProgressIndicator(strokeWidth: 2.4),
+  );
+
   Widget _placeholder() => Container(
-    height: height,
-    width: width,
+    height: widget.height,
+    width: widget.width,
     color: const Color(0xFFE8EFE2),
     alignment: Alignment.center,
     child: const Icon(

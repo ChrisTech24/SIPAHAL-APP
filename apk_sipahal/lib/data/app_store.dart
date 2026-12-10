@@ -20,7 +20,8 @@ class AppStore extends ChangeNotifier {
   // Ganti URL ini sesuai lingkungan pengujian:
   // - Android Emulator: http://10.0.2.2:8000/api
   // - HP fisik (satu Wi-Fi/hotspot dengan PC): http://<IPv4_PC>:8000/api
-  static const _defaultApiBaseUrl = 'http://10.166.29.83:8000/api';
+  static const _defaultApiBaseUrl =
+      'https://pang-haiku-verbally.ngrok-free.dev/api';
 
   final List<AppUser> _users = <AppUser>[];
   final List<Area> _areas = <Area>[];
@@ -87,8 +88,7 @@ class AppStore extends ChangeNotifier {
   String? areaLabel(String? id) {
     if (id == null || id.trim().isEmpty) return null;
     final area = areaById(id);
-    if (area != null) return area.displayLabel;
-    return id;
+    return area?.name;
   }
 
   Future<List<Area>> loadPublicAreas() async {

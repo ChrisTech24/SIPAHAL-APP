@@ -20,18 +20,31 @@ class ReportController extends Controller
         return Carbon::parse($value, config('app.timezone'))->toIso8601String();
     }
 
+    private function publicBaseUrl(Request $request): string
+    {
+        $base = $request->getSchemeAndHttpHost();
+        $forwardedProto = strtolower((string) $request->header('X-Forwarded-Proto', ''));
+        if ($forwardedProto === 'https' && str_starts_with($base, 'http://')) {
+            return 'https://' . substr($base, 7);
+        }
+
+        return $base;
+    }
+
     private function normalizeStorageUrl(?string $value, ?Request $request): ?string
     {
         if (!$value || !$request) {
             return $value;
         }
 
+        $base = $this->publicBaseUrl($request);
+
         if (preg_match('#^(?:https?://[^/]+)?/(?:storage/reports|api/reports/photos)/([A-Za-z0-9._-]+)$#', $value, $matches)) {
-            return $request->getSchemeAndHttpHost() . '/api/reports/photos/' . $matches[1];
+            return $base . '/api/reports/photos/' . $matches[1];
         }
 
         if (preg_match('#^(?:https?://[^/]+)?(/storage/.+)$#', $value, $matches)) {
-            return $request->getSchemeAndHttpHost() . $matches[1];
+            return $base . $matches[1];
         }
 
         return $value;
@@ -514,7 +527,6 @@ class ReportController extends Controller
         }
 
         return response()->file(Storage::disk('public')->path($relativePath), [
-            'Access-Control-Allow-Origin' => '*',
             'Cache-Control' => 'public, max-age=86400',
         ]);
     }
@@ -540,7 +552,7 @@ class ReportController extends Controller
             }
 
             $path = $file->store('reports', 'public');
-            $url = $request->getSchemeAndHttpHost() . '/api/reports/photos/' . basename($path);
+            $url = $this->publicBaseUrl($request) . '/api/reports/photos/' . basename($path);
 
             return response()->json([
                 'message' => 'Foto berhasil diunggah',

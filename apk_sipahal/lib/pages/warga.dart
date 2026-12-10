@@ -34,7 +34,7 @@ class _WargaShellState extends State<WargaShell> {
     super.initState();
     _knownStatuses = _snapshotStatuses();
     _refreshTimer = Timer.periodic(
-      const Duration(seconds: 8),
+      const Duration(seconds: 3),
       (_) => _pollUpdates(),
     );
   }
@@ -615,10 +615,6 @@ class _CreateReportPageState extends State<CreateReportPage> {
     setState(() {
       _location = data;
       _error = null;
-      if (_address.text.trim().isEmpty) {
-        _address.text =
-            'Titik peta ${data.latitude.toStringAsFixed(5)}, ${data.longitude.toStringAsFixed(5)}';
-      }
     });
   }
 

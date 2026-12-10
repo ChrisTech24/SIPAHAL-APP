@@ -1,5 +1,6 @@
 import 'package:apk_sipahal/core/utils.dart';
 import 'package:apk_sipahal/models/models.dart';
+import 'package:apk_sipahal/pages/report_detail.dart';
 import 'package:apk_sipahal/services/notification_service.dart';
 import 'package:apk_sipahal/widgets/common.dart';
 import 'package:flutter/material.dart';
@@ -164,5 +165,37 @@ void main() {
     expect(find.text('Kecamatan A, Batam'), findsNWidgets(2));
     expect(find.text('Depan kantor kelurahan'), findsOneWidget);
     expect(find.text('Jalan Merdeka, Kecamatan A, Batam'), findsOneWidget);
+  });
+
+  testWidgets('ReportPhoto opens fullscreen zoomable preview when tapped', (
+    tester,
+  ) async {
+    // Valid 1x1 transparent PNG in base64
+    const tinyPngBase64 =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ReportPhoto(
+            data: tinyPngBase64,
+            width: double.infinity,
+            height: 210,
+            previewTitle: 'Foto laporan SPH-TEST',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Perbesar'), findsOneWidget);
+    await tester.tap(find.byType(ReportPhoto));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Foto laporan SPH-TEST'), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Foto laporan SPH-TEST'), findsNothing);
   });
 }
