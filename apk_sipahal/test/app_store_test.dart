@@ -9,7 +9,7 @@ void main() {
   test('alur status laporan berjalan sesuai PRD', () async {
     SharedPreferences.setMockInitialValues({});
     final store = AppStore.instance;
-    await store.init();
+    await store.init(useRemoteApi: false);
 
     final warga = await store.signIn('warga@sipahal.com', 'warga123');
     expect(warga.role, Role.warga);
@@ -60,6 +60,8 @@ void main() {
   test('penolakan wajib memiliki alasan', () async {
     SharedPreferences.setMockInitialValues({});
     final store = AppStore.instance;
+    await store.init(useRemoteApi: false);
+
     final report = store.reports.firstWhere(
       (r) => r.status == ReportStatus.menunggu,
     );
