@@ -245,6 +245,30 @@ class RestBackend {
     });
   }
 
+  Future<void> registerDeviceToken(String token) async {
+    if (!hasToken || token.isEmpty) return;
+    await _guardRequest(() async {
+      final response = await _client.post(
+        _uri('/auth/device-token'),
+        headers: _headers(),
+        body: jsonEncode({'token': token}),
+      );
+      _decodeResponse(response);
+    });
+  }
+
+  Future<void> removeDeviceToken(String token) async {
+    if (!hasToken || token.isEmpty) return;
+    await _guardRequest(() async {
+      final response = await _client.delete(
+        _uri('/auth/device-token'),
+        headers: _headers(),
+        body: jsonEncode({'token': token}),
+      );
+      _decodeResponse(response);
+    });
+  }
+
   Future<void> signOut() async {
     try {
       if (hasToken) {

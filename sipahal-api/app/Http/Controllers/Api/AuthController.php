@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\SipahalFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -99,7 +100,40 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         $request->user()?->currentAccessToken()?->delete();
+        DB::table('device_tokens')->where('user_id', $request->user()?->id)->delete();
         return response()->json(['message' => 'Berhasil keluar.']);
+    }
+
+    public function registerDeviceToken(Request $request)
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string', 'max:4096'],
+        ]);
+
+        DB::table('device_tokens')->updateOrInsert(
+            ['token' => $data['token']],
+            [
+                'user_id' => $request->user()->id,
+                'updated_at' => now(),
+                'created_at' => now(),
+            ],
+        );
+
+        return response()->json(['message' => 'Token perangkat berhasil didaftarkan.']);
+    }
+
+    public function removeDeviceToken(Request $request)
+    {
+        $request->validate([
+            'token' => ['required', 'string', 'max:4096'],
+        ]);
+
+        DB::table('device_tokens')
+            ->where('user_id', $request->user()->id)
+            ->where('token', $request->input('token'))
+            ->delete();
+
+        return response()->json(['message' => 'Token perangkat berhasil dihapus.']);
     }
 
     public function officers(Request $request)

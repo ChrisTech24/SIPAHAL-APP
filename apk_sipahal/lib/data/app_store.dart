@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import 'firebase_backend.dart';
 import 'rest_backend.dart';
+import '../services/notification_service.dart';
 
 /// Penyimpanan state utama aplikasi SIPAHAL.
 /// Mendukung mode REST API (Laravel) dengan cache lokal SharedPreferences,
@@ -346,11 +347,22 @@ class AppStore extends ChangeNotifier {
   // Autentikasi
   // ---------------------------------------------------------------------------
 
+  Future<void> _registerFcmToken(RestBackend api) async {
+    final token = NotificationService.instance.fcmToken;
+    if (token == null || token.isEmpty) return;
+    try {
+      await api.registerDeviceToken(token);
+    } catch (error) {
+      debugPrint('Gagal mendaftarkan token notifikasi: $error');
+    }
+  }
+
   Future<AppUser> signIn(String email, String password) async {
     final api = _api;
     if (api != null) {
       final user = await api.signIn(email, password);
       _currentUser = user;
+      await _registerFcmToken(api);
       _upsertUser(user);
       try {
         final remoteAreas = await api.fetchAreas();
@@ -420,6 +432,7 @@ class AppStore extends ChangeNotifier {
     if (api != null) {
       final user = await api.signInByArea(areaId, password, role: role.id);
       _currentUser = user;
+      await _registerFcmToken(api);
       _upsertUser(user);
       try {
         final remoteAreas = await api.fetchAreas();

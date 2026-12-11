@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -94,6 +96,11 @@ List<AppNotificationMessage> detectPetugasNotifications(
 }
 
 /// Layanan notifikasi lokal Android (aman dipanggil di Web/Windows/Test).
+@pragma('vm:entry-point')
+Future<void> handleBackgroundMessage(RemoteMessage message) async {
+  await Firebase.initializeApp();
+}
+
 class NotificationService {
   NotificationService._();
 
@@ -109,11 +116,34 @@ class NotificationService {
   bool _initialized = false;
   int _nextId = 100;
 
+  String? get fcmToken => _fcmToken;
+  String? _fcmToken;
+
   bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   Future<void> init() async {
     if (_initialized || !_isAndroid) return;
+    try {
+      FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
+      final messaging = FirebaseMessaging.instance;
+      await messaging.requestPermission(alert: true, badge: true, sound: true);
+      // Android FCM exposes the registration token through getToken while
+      // retaining compatibility with existing Firebase platform versions.
+      // ignore: deprecated_member_use
+      _fcmToken = await messaging.getToken();
+      FirebaseMessaging.onMessage.listen((message) {
+        final notification = message.notification;
+        if (notification != null) {
+          show(
+            title: notification.title ?? 'SIPAHAL',
+            body: notification.body ?? '',
+          );
+        }
+      });
+    } catch (error) {
+      debugPrint('Gagal inisialisasi Firebase Messaging: $error');
+    }
     try {
       const androidSettings = AndroidInitializationSettings(
         '@mipmap/ic_launcher',

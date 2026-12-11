@@ -17,6 +17,8 @@ Route::get('/reports/photos/{filename}', [ReportController::class, 'photo'])
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::post('/auth/device-token', [AuthController::class, 'registerDeviceToken']);
+    Route::delete('/auth/device-token', [AuthController::class, 'removeDeviceToken']);
     Route::get('/officers', [AuthController::class, 'officers']);
 
     Route::get('/reports', [ReportController::class, 'index']);

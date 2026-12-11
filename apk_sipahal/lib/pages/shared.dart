@@ -307,7 +307,7 @@ class ProfilePage extends StatelessWidget {
                         label: 'Penyimpanan data',
                         value: store.usingFirebase
                             ? 'Firebase (cloud)'
-                            : 'Lokal (demo)',
+                            : 'Lokal (fallback)',
                         icon: Icons.cloud_outlined,
                         valueColor: store.usingFirebase
                             ? AppColors.teal
@@ -323,14 +323,14 @@ class ProfilePage extends StatelessWidget {
                       _MenuTile(
                         icon: Icons.info_outline_rounded,
                         title: 'Tentang SIPAHAL',
-                        subtitle: 'Versi demo 1.0 · Flutter',
+                        subtitle: 'Versi 1.0 · Flutter',
                         onTap: () => showDialog<void>(
                           context: context,
                           builder: (context) => AlertDialog(
                             title: const Text('SIPAHAL'),
                             content: Text(
                               'Sistem Informasi Pelaporan & Pemetaan Titik Pembuangan Sampah Liar.\n\n'
-                              '${store.usingFirebase ? 'Data tersimpan di Firebase: Authentication, Cloud Firestore, dan Storage.' : 'Prototipe ini memakai data lokal (mock service) dengan kontrak yang sama seperti Firebase. Pasang google-services.json untuk mengaktifkan Firebase.'}\n\n'
+                              '${store.usingFirebase ? 'Data tersimpan di Firebase: Authentication, Cloud Firestore, dan Storage.' : 'Data lokal digunakan sebagai fallback ketika backend belum tersedia. Peta memakai OpenStreetMap.'}\n\n'
                               'Peta memakai OpenStreetMap.',
                               style: const TextStyle(
                                 fontSize: 12.5,
@@ -350,10 +350,10 @@ class ProfilePage extends StatelessWidget {
                         _MenuTile(
                           icon: Icons.backup_outlined,
                           title: 'Backup data',
-                          subtitle: 'Segera hadir (placeholder PRD)',
+                          subtitle: 'Dikelola oleh administrator server',
                           onTap: () => showSnack(
                             context,
-                            'Fitur backup akan tersedia setelah Firebase aktif.',
+                            'Backup database dilakukan oleh administrator server.',
                           ),
                         ),
                       if (!store.usingFirebase)

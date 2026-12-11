@@ -26,8 +26,7 @@ void main() {
         category: 'Sampah rumah tangga',
         description: 'Sampah menumpuk di pinggir jalan dan mulai berbau.',
       ),
-    ))
-        .id;
+    )).id;
 
     Report byId() => store.reports.firstWhere((r) => r.id == reportId);
     expect(byId().status, ReportStatus.menunggu);
@@ -54,14 +53,8 @@ void main() {
     expect(byId().status, ReportStatus.selesai);
     expect(byId().history.length, 5);
 
-    expect(
-      store.reportsFor(petugas).any((r) => r.id == reportId),
-      isTrue,
-    );
-    expect(
-      store.reportsFor(warga).any((r) => r.id == reportId),
-      isTrue,
-    );
+    expect(store.reportsFor(petugas).any((r) => r.id == reportId), isTrue);
+    expect(store.reportsFor(warga).any((r) => r.id == reportId), isTrue);
   });
 
   test('penolakan wajib memiliki alasan', () async {

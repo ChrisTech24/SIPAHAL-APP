@@ -8,10 +8,10 @@ import 'petugas.dart';
 import 'warga.dart';
 
 Widget homeForUser(AppUser user) => switch (user.role) {
-      Role.warga => const WargaShell(),
-      Role.petugas => const PetugasShell(),
-      Role.admin => const AdminShell(),
-    };
+  Role.warga => const WargaShell(),
+  Role.petugas => const PetugasShell(),
+  Role.admin => const AdminShell(),
+};
 
 void goHome(BuildContext context) {
   final user = AppStore.instance.currentUser;

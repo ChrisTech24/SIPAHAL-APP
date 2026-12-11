@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\FirebaseCloudMessaging;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -182,6 +183,20 @@ class ReportController extends Controller
         ]);
 
         $updated = DB::table('reports')->where('id', $id)->first();
+        $recipients = array_filter([
+            $updated->reporter_id ?? null,
+            $updated->assigned_officer_id ?? null,
+        ]);
+        $tokens = DB::table('device_tokens')
+            ->whereIn('user_id', $recipients)
+            ->pluck('token')
+            ->all();
+        app(FirebaseCloudMessaging::class)->send(
+            $tokens,
+            'Pembaruan Laporan SIPAHAL',
+            $successMessage,
+            ['report_id' => $id, 'status' => (string) $toStatus],
+        );
 
         return response()->json([
             'message' => $successMessage,
