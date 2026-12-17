@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 
@@ -29,6 +29,7 @@ class RestBackend {
   final String baseUrl;
   final http.Client _client;
 
+  static const _secureStorage = FlutterSecureStorage();
   static const _tokenKey = 'sipahal_auth_token_v1';
   static const _timeout = Duration(seconds: 60);
 
@@ -37,17 +38,15 @@ class RestBackend {
   bool get hasToken => _token != null && _token!.isNotEmpty;
 
   Future<void> initToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token = prefs.getString(_tokenKey);
+    _token = await _secureStorage.read(key: _tokenKey);
   }
 
   Future<void> _saveToken(String? token) async {
     _token = token;
-    final prefs = await SharedPreferences.getInstance();
     if (token == null || token.isEmpty) {
-      await prefs.remove(_tokenKey);
+      await _secureStorage.delete(key: _tokenKey);
     } else {
-      await prefs.setString(_tokenKey, token);
+      await _secureStorage.write(key: _tokenKey, value: token);
     }
   }
 

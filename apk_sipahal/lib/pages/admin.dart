@@ -214,6 +214,7 @@ class AdminDashboardPage extends StatelessWidget {
                   : 'Halo, ${user?.name ?? 'Admin'} · DLH',
               actions: [
                 IconButton(
+                    tooltip: 'Profil',
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const ProfilePage()),

@@ -143,7 +143,7 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> init() async {
+  Future<void> init({bool useRemoteApi = true}) async {
     if (_ready) return;
     _prefs = await SharedPreferences.getInstance();
     final raw = _prefs!.getString(_storageKey);
@@ -179,73 +179,75 @@ class AppStore extends ChangeNotifier {
       }
     }
 
-    // 1. Coba sambungkan ke REST API Laravel.
-    final api = RestBackend(baseUrl: _defaultApiBaseUrl);
-    await api.initToken();
-    try {
-      if (api.hasToken) {
-        final me = await api.fetchCurrentUser();
-        if (me != null) {
-          _currentUser = me;
-          _upsertUser(me);
-        }
-        final remoteAreas = await api.fetchAreas();
-        _areas
-          ..clear()
-          ..addAll(remoteAreas);
-        final remoteReports = await api.fetchReports();
-        _reports
-          ..clear()
-          ..addAll(remoteReports);
-        _syncCounterFromReports();
-
-        try {
-          final remoteOfficers = await api.fetchUsers();
-          _replaceOfficers(remoteOfficers);
-        } catch (error) {
-          debugPrint('Gagal memuat petugas saat init: $error');
-        }
-      } else {
-        try {
-          final remoteAreas = await api.fetchAreas();
-          if (remoteAreas.isNotEmpty) {
-            _areas
-              ..clear()
-              ..addAll(remoteAreas);
+    if (useRemoteApi) {
+      // 1. Coba sambungkan ke REST API Laravel.
+      final api = RestBackend(baseUrl: _defaultApiBaseUrl);
+      await api.initToken();
+      try {
+        if (api.hasToken) {
+          final me = await api.fetchCurrentUser();
+          if (me != null) {
+            _currentUser = me;
+            _upsertUser(me);
           }
-        } catch (error) {
-          debugPrint('Gagal memuat area publik saat init: $error');
+          final remoteAreas = await api.fetchAreas();
+          _areas
+            ..clear()
+            ..addAll(remoteAreas);
+          final remoteReports = await api.fetchReports();
+          _reports
+            ..clear()
+            ..addAll(remoteReports);
+          _syncCounterFromReports();
+
+          try {
+            final remoteOfficers = await api.fetchUsers();
+            _replaceOfficers(remoteOfficers);
+          } catch (error) {
+            debugPrint('Gagal memuat petugas saat init: $error');
+          }
+        } else {
+          try {
+            final remoteAreas = await api.fetchAreas();
+            if (remoteAreas.isNotEmpty) {
+              _areas
+                ..clear()
+                ..addAll(remoteAreas);
+            }
+          } catch (error) {
+            debugPrint('Gagal memuat area publik saat init: $error');
+          }
+        }
+        _api = api;
+      } catch (error) {
+        debugPrint(
+          'REST API belum terjangkau saat init, pakai cache/demo: $error',
+        );
+        // Jika token tidak valid / 401, tetap simpan instance _api agar login bisa lewat server.
+        if (error is RestApiException && error.statusCode == 401) {
+          await api.signOut();
+          _currentUser = null;
+          _api = api;
+        } else {
+          _api = api;
         }
       }
-      _api = api;
-    } catch (error) {
-      debugPrint(
-        'REST API belum terjangkau saat init, pakai cache/demo: $error',
-      );
-      // Jika token tidak valid / 401, tetap simpan instance _api agar login bisa lewat server.
-      if (error is RestApiException && error.statusCode == 401) {
-        await api.signOut();
-        _currentUser = null;
-        _api = api;
-      } else {
-        _api = api;
-      }
-    }
 
-    // 2. Jika tidak memakai REST API, coba sambungkan Firebase.
-    if (_api == null) {
-      _cloud = await FirebaseBackend.connect();
-      if (_cloud != null) {
-        try {
-          await _cloud!.attach(
-            onSession: _applyCloudSession,
-            onUsers: _applyCloudUsers,
-            onReports: _applyCloudReports,
-            onError: (error) => debugPrint('Sinkronisasi Firestore: $error'),
-          );
-        } catch (error) {
-          debugPrint('Gagal memakai Firebase, beralih ke data lokal: $error');
-          _cloud = null;
+      // 2. Jika tidak memakai REST API, coba sambungkan Firebase.
+      if (_api == null) {
+        _cloud = await FirebaseBackend.connect();
+        if (_cloud != null) {
+          try {
+            await _cloud!.attach(
+              onSession: _applyCloudSession,
+              onUsers: _applyCloudUsers,
+              onReports: _applyCloudReports,
+              onError: (error) => debugPrint('Sinkronisasi Firestore: $error'),
+            );
+          } catch (error) {
+            debugPrint('Gagal memakai Firebase, beralih ke data lokal: $error');
+            _cloud = null;
+          }
         }
       }
     }

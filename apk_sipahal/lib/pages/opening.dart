@@ -167,6 +167,7 @@ class RolePage extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: IconButton(
+                tooltip: 'Kembali',
                 onPressed: () => Navigator.pop(context),
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.white.withValues(alpha: 0.14),
@@ -411,6 +412,7 @@ class _LoginPageState extends State<LoginPage> {
             Row(
               children: [
                 IconButton(
+                  tooltip: 'Kembali',
                   onPressed: () => Navigator.pop(context),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white.withValues(alpha: 0.14),
@@ -546,6 +548,7 @@ class _LoginPageState extends State<LoginPage> {
                         size: 19,
                       ),
                       suffixIcon: IconButton(
+                        tooltip: _obscure ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
                         onPressed: () => setState(() => _obscure = !_obscure),
                         icon: Icon(
                           _obscure
@@ -761,6 +764,7 @@ class _RegisterPageState extends State<RegisterPage> {
             Row(
               children: [
                 IconButton(
+                  tooltip: 'Kembali',
                   onPressed: () => Navigator.pop(context),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white.withValues(alpha: 0.14),

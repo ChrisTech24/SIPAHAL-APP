@@ -820,6 +820,7 @@ class _CreateReportPageState extends State<CreateReportPage> {
                             color: Colors.black.withValues(alpha: 0.5),
                             shape: const CircleBorder(),
                             child: IconButton(
+                              tooltip: 'Hapus foto',
                               onPressed: () => setState(() => _photo = null),
                               icon: const Icon(
                                 Icons.close_rounded,

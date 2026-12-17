@@ -154,6 +154,7 @@ class AppHeader extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: IconButton(
+                  tooltip: 'Kembali',
                   onPressed: () => Navigator.of(context).maybePop(),
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white,
